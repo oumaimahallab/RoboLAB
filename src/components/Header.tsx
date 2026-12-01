@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
-import { Menu, X, MessageCircle, Search } from "lucide-react";
+import { Menu, X, MessageCircle, Search, ChevronDown } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
 import EditableSection from "@/components/cms/EditableSection";
+import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
+import { PRODUCTS } from "@/data/products";
 
 export default function Header() {
   const router = useRouter();
@@ -14,7 +16,9 @@ export default function Header() {
   const { content } = useCms();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [catalogueDropdownOpen, setCatalogueDropdownOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const headerData = content?.header || {
     phoneDisplay: "06 79 70 62 24",
@@ -25,11 +29,27 @@ export default function Header() {
 
   const navLinks = [
     { name: "Accueil", href: "/" },
-    { name: "Catalogue", href: "/catalogue" },
+    { name: "Catalogue", href: "/catalogue", hasDropdown: true },
     { name: "Services", href: "/services" },
     { name: "À propos", href: "/a-propos" },
     { name: "Contact", href: "/contact" },
   ];
+
+  // Close dropdown on route change
+  useEffect(() => {
+    setCatalogueDropdownOpen(false);
+  }, [pathname]);
+
+  const handleMouseEnterCatalogue = () => {
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    setCatalogueDropdownOpen(true);
+  };
+
+  const handleMouseLeaveCatalogue = () => {
+    closeTimeoutRef.current = setTimeout(() => {
+      setCatalogueDropdownOpen(false);
+    }, 180);
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +65,7 @@ export default function Header() {
     <EditableSection sectionId="header" title="En-tête & Coordonnées">
       {/* Header H1 — Suisse Minimaliste • Aluminium Satiné & Vert Sauge */}
       <header className="sticky top-0 z-40 w-full bg-[#E4E9F0]/95 backdrop-blur-md border-b border-slate-300/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="flex items-center justify-between h-20 gap-6">
             {/* Left: Clean Brand Logo */}
             <Link href="/" className="flex items-center gap-3 shrink-0 group">
@@ -65,13 +85,44 @@ export default function Header() {
               </div>
             </Link>
 
-            {/* Center: Minimal Text Navigation with Subtle Sage Active Underline */}
+            {/* Center: Minimal Text Navigation with A–Z Mega-Menu on Catalogue */}
             <nav className="hidden lg:flex items-center gap-8">
               {navLinks.map((link) => {
                 const isActive =
                   link.href === "/"
                     ? pathname === "/"
                     : pathname?.startsWith(link.href);
+
+                if (link.hasDropdown) {
+                  return (
+                    <div
+                      key={link.href}
+                      onMouseEnter={handleMouseEnterCatalogue}
+                      onMouseLeave={handleMouseLeaveCatalogue}
+                      className="py-6 -my-6"
+                    >
+                      <Link
+                        href={link.href}
+                        className={`relative py-2 text-[13px] tracking-wide transition-colors inline-flex items-center gap-1 ${
+                          isActive || catalogueDropdownOpen
+                            ? "text-slate-900 font-bold"
+                            : "text-slate-600 hover:text-slate-900 font-medium"
+                        }`}
+                      >
+                        <span>{link.name}</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                            catalogueDropdownOpen ? "rotate-180 text-[#4D7C0F]" : "text-slate-400"
+                          }`}
+                        />
+                        {(isActive || catalogueDropdownOpen) && (
+                          <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#4D7C0F]" />
+                        )}
+                      </Link>
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={link.href}
@@ -149,6 +200,21 @@ export default function Header() {
               </button>
             </div>
           </div>
+
+          {/* A–Z Alphabetical Mega-Menu Dropdown Panel (Matching Reference Screenshot) */}
+          {catalogueDropdownOpen && (
+            <div
+              onMouseEnter={handleMouseEnterCatalogue}
+              onMouseLeave={handleMouseLeaveCatalogue}
+              className="hidden lg:block absolute left-4 right-4 top-full z-50"
+            >
+              <CatalogueAlphabetIndex
+                products={PRODUCTS}
+                isDropdown
+                onClose={() => setCatalogueDropdownOpen(false)}
+              />
+            </div>
+          )}
         </div>
 
         {/* Mobile Menu */}

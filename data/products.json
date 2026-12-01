@@ -1,5 +1,38 @@
 [
   {
+    "id": "prod_1796117996330",
+    "name": "TSTaa",
+    "slug": "tstaa",
+    "brand": "Oumaima",
+    "category": "balances",
+    "categoryLabel": "Balances & Pesage de Précision",
+    "subcategory": "Général",
+    "reference": "ex1452",
+    "image": "/uploads/whatsapp-image-2026-11-25-at-10-45-53-1796117935614.jpeg",
+    "shortDescription": "",
+    "description": "",
+    "price": "Sur devis",
+    "inStock": true,
+    "isPopular": false,
+    "isNew": true,
+    "specifications": [
+      {
+        "name": "Portée max",
+        "value": ""
+      },
+      {
+        "name": "Précision",
+        "value": ""
+      }
+    ],
+    "features": [
+      "Conforme ISO / BPF"
+    ],
+    "applications": [
+      "Contrôle Qualité"
+    ]
+  },
+  {
     "id": "prod_1795789380431",
     "name": "ttt",
     "slug": "ttt",

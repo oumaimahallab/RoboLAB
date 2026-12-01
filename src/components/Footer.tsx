@@ -106,12 +106,6 @@ export default function Footer() {
                     <strong className="text-slate-800">Casablanca :</strong> {footerData.addressCasablanca}
                   </span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-[#4D7C0F] shrink-0 mt-0.5" />
-                  <span>
-                    <strong className="text-slate-800">Agadir :</strong> {footerData.addressAgadir}
-                  </span>
-                </li>
                 <li className="flex items-center gap-2.5">
                   <Phone className="w-4 h-4 text-[#4D7C0F] shrink-0" />
                   <span className="font-mono text-slate-800">{footerData.phoneCasablanca}</span>
