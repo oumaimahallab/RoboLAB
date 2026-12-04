@@ -15,8 +15,7 @@ import {
 import { CATEGORIES, PRODUCTS } from "@/data/products";
 import ProductCard from "@/components/ProductCard";
 import ProductModal from "@/components/ProductModal";
-import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
-import { IndexEntry } from "@/data/alphabeticalIndex";
+import CatalogueAlphabetIndex, { IndexEntry } from "@/components/CatalogueAlphabetIndex";
 import { Product, Category } from "@/types";
 import { siteConfig } from "@/config/site";
 import { useAdmin } from "@/context/AdminContext";

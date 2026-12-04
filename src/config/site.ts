@@ -22,21 +22,9 @@ export const siteConfig = {
     {
       city: "Casablanca",
       name: "Siège Social & Showroom Central",
-      address: "Boulevard Sidi Bernoussi, Quartier Industriel, Casablanca – Maroc",
+      address: "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390",
       phone: "+212 (0) 522 35 06 66 / +212 (0) 679 70 62 24",
     },
-    {
-      city: "Agadir",
-      name: "Agence Régionale Sud",
-      address: "Riad Salam, Agadir – Maroc",
-      phone: "+212 (0) 528 29 25 91 / +212 (0) 667 76 10 88",
-    },
-    {
-      city: "Tanger",
-      name: "Bureau de Liaison Nord",
-      address: "Zone Franche d'Exportation, Tanger – Maroc",
-      phone: "+212 (0) 539 00 00 00",
-    },
   ],
-  hours: "Du Lundi au Vendredi : 08h30 – 18h00 (Samedi : 09h00 – 13h00)",
+  hours: "Du Lundi au Vendredi : 09h00 – 18h00 (Samedi : 09h00 – 12h00)",
 };

@@ -1,35 +1,37 @@
 [
   {
-    "id": "prod_1796117996330",
-    "name": "TSTaa",
-    "slug": "tstaa",
-    "brand": "Oumaima",
-    "category": "balances",
-    "categoryLabel": "Balances & Pesage de Précision",
-    "subcategory": "Général",
-    "reference": "ex1452",
-    "image": "/uploads/whatsapp-image-2026-11-25-at-10-45-53-1796117935614.jpeg",
-    "shortDescription": "",
+    "id": "prod_1796291830886",
+    "name": "Wafaa",
+    "slug": "wafaa",
+    "brand": "WAFA",
+    "category": "chimie",
+    "categoryLabel": "Réactifs & Produits Chimiques",
+    "subcategory": "WAFAAAA",
+    "reference": "exwafaa",
+    "image": "/uploads/fa4e78b6-d84e-40c5-a496-1839cac0fa3b-1796291704771.jpg",
+    "shortDescription": "Wafaa ; une commerciale compétante ",
     "description": "",
     "price": "Sur devis",
     "inStock": true,
-    "isPopular": false,
+    "isPopular": true,
     "isNew": true,
     "specifications": [
       {
         "name": "Portée max",
-        "value": ""
+        "value": "220 g"
       },
       {
         "name": "Précision",
-        "value": ""
+        "value": "0.1 mg"
       }
     ],
     "features": [
-      "Conforme ISO / BPF"
+      "Conforme ISO / BPF",
+      "Écran tactile couleur"
     ],
     "applications": [
-      "Contrôle Qualité"
+      "Contrôle Qualité",
+      "Recherche"
     ]
   },
   {

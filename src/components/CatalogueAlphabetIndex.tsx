@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { Eye } from "lucide-react";
-import { ALPHABETICAL_LAB_INDEX, IndexEntry } from "@/data/alphabeticalIndex";
 import { Product } from "@/types";
+
+export interface IndexEntry {
+  label: string;
+  category?: string;
+  searchQuery?: string;
+  productId?: string;
+}
 
 interface CatalogueAlphabetIndexProps {
   products?: Product[];
@@ -34,27 +40,14 @@ export default function CatalogueAlphabetIndex({
   const [selectedLetter, setSelectedLetter] = useState<string>("A");
   const [showAllLetters, setShowAllLetters] = useState<boolean>(false);
 
-  // Merge static comprehensive laboratory rubriques + live products from DB
+  // Build A–Z directory EXCLUSIVELY from real products in the database
   const groupedByLetter = useMemo(() => {
     const map = new Map<string, IndexEntry[]>();
-    const seenLabels = new Set<string>();
 
-    const addEntry = (entry: IndexEntry) => {
-      const key = entry.label.trim().toLowerCase();
-      if (seenLabels.has(key)) return;
-      seenLabels.add(key);
-
-      const letter = getNormalizedFirstLetter(entry.label);
-      if (!map.has(letter)) map.set(letter, []);
-      map.get(letter)!.push(entry);
-    };
-
-    // Add curated A–Z rubriques first
-    ALPHABETICAL_LAB_INDEX.forEach(addEntry);
-
-    // Add live products from database (so Admin CRUD products appear automatically)
     products.forEach((p) => {
-      addEntry({
+      const letter = getNormalizedFirstLetter(p.name);
+      if (!map.has(letter)) map.set(letter, []);
+      map.get(letter)!.push({
         label: p.name,
         category: p.category,
         searchQuery: p.name,
@@ -62,7 +55,7 @@ export default function CatalogueAlphabetIndex({
       });
     });
 
-    // Sort entries alphabetically in French within each letter
+    // Sort products alphabetically in French within each letter
     map.forEach((entries, letter) => {
       entries.sort((a, b) => a.label.localeCompare(b.label, "fr", { sensitivity: "base" }));
       map.set(letter, entries);
@@ -75,6 +68,13 @@ export default function CatalogueAlphabetIndex({
     return ALPHABET.filter((l) => (groupedByLetter.get(l)?.length || 0) > 0);
   }, [groupedByLetter]);
 
+  // Ensure selectedLetter always points to a letter that has products
+  useEffect(() => {
+    if (availableLetters.length > 0 && !availableLetters.includes(selectedLetter)) {
+      setSelectedLetter(availableLetters[0]);
+    }
+  }, [availableLetters, selectedLetter]);
+
   const activeEntries = useMemo(() => {
     if (showAllLetters) {
       return availableLetters.flatMap((l) => groupedByLetter.get(l) || []);
@@ -82,7 +82,7 @@ export default function CatalogueAlphabetIndex({
     return groupedByLetter.get(selectedLetter) || [];
   }, [groupedByLetter, selectedLetter, showAllLetters, availableLetters]);
 
-  // Split entries into 4 balanced vertical columns (just like the reference screenshot)
+  // Split entries into up to 4 balanced vertical columns
   const columns = useMemo(() => {
     const numCols = 4;
     const perCol = Math.ceil(activeEntries.length / numCols);
@@ -110,7 +110,7 @@ export default function CatalogueAlphabetIndex({
           : "rounded-3xl border border-slate-300/60 shadow-xs px-6 py-8 md:px-10 md:py-10"
       }`}
     >
-      {/* Top Action Button: PARCOURIR TOUTES LES RUBRIQUES */}
+      {/* Top Action Button: PARCOURIR TOUS LES PRODUITS */}
       <div className="flex justify-center mb-6">
         {isDropdown ? (
           <Link
@@ -119,7 +119,7 @@ export default function CatalogueAlphabetIndex({
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg border border-[#4D7C0F]/50 hover:border-[#4D7C0F] hover:bg-[#E7EFE0]/60 text-[#4D7C0F] text-xs font-bold uppercase tracking-wider transition-all"
           >
             <Eye className="w-4 h-4" />
-            <span>Parcourir toutes les rubriques</span>
+            <span>Parcourir tous les produits ({products.length})</span>
           </Link>
         ) : (
           <button
@@ -135,13 +135,13 @@ export default function CatalogueAlphabetIndex({
             <span>
               {showAllLetters
                 ? `Afficher par lettre (${selectedLetter})`
-                : "Parcourir toutes les rubriques"}
+                : `Parcourir tous les produits (${products.length})`}
             </span>
           </button>
         )}
       </div>
 
-      {/* Alphabet Selector Bar (A - B - C ... V) with Green Active Circle */}
+      {/* Alphabet Selector Bar with Green Active Circle */}
       <div className="flex flex-wrap items-center justify-center gap-y-2 mb-8 pb-4 border-b border-slate-200/80">
         {availableLetters.map((letter, idx) => {
           const isActive = !showAllLetters && selectedLetter === letter;
@@ -179,7 +179,7 @@ export default function CatalogueAlphabetIndex({
           <ul key={colIdx} className="space-y-0">
             {col.map((entry, itemIdx) => (
               <li
-                key={`${entry.label}-${itemIdx}`}
+                key={`${entry.productId || entry.label}-${itemIdx}`}
                 className="border-b border-dotted border-slate-300/90"
               >
                 {onSelectEntry ? (
@@ -212,11 +212,11 @@ export default function CatalogueAlphabetIndex({
       <div className="mt-6 pt-3 flex items-center justify-between text-[11px] text-slate-500">
         <span>
           {showAllLetters
-            ? `Affichage complet : ${activeEntries.length} rubriques & équipements (A–Z)`
-            : `Lettre « ${selectedLetter} » : ${activeEntries.length} rubriques & équipements`}
+            ? `Catalogue complet : ${activeEntries.length} produits (A–Z)`
+            : `Lettre « ${selectedLetter} » : ${activeEntries.length} produit(s)`}
         </span>
         <span className="hidden sm:inline text-slate-400">
-          Cliquez sur un équipement pour filtrer ou demander un devis
+          Cliquez sur un produit pour voir sa fiche technique
         </span>
       </div>
     </div>

@@ -1,6 +1,5 @@
 import React from "react";
-import Link from "next/link";
-import { ArrowRight, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { PARTNER_BRANDS } from "@/data/products";
 
 interface BrandMarqueeProps {
@@ -21,40 +20,27 @@ export default function BrandMarquee({ showTitle = true, className = "" }: Brand
               Les Plus Grands Fabricants Scientifiques Représentés au Maroc
             </h2>
             <p className="text-xs text-slate-600 mt-2">
-              Cliquez sur une marque pour découvrir ses instruments et consommables disponibles dans notre catalogue.
+              Un réseau de partenaires constructeurs reconnus mondialement pour leur fiabilité et leur conformité métrologique.
             </p>
           </div>
         )}
 
-        {/* Interactive Brand Cards Grid */}
+        {/* Static Brand Cards Grid (Display Only - No Catalogue Redirect) */}
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           {PARTNER_BRANDS.map((brand, idx) => (
-            <Link
+            <div
               key={idx}
-              href={`/catalogue?search=${encodeURIComponent(brand.name)}`}
-              className="px-5 py-3.5 bg-[#F8FAFC] hover:bg-white rounded-2xl border border-slate-300/60 hover:border-[#4D7C0F]/60 shadow-2xs hover:shadow-sm transition-all flex flex-col items-center justify-center min-w-[140px] group cursor-pointer"
-              title={`Voir les produits ${brand.name} dans le catalogue`}
+              className="px-5 py-3.5 bg-[#F8FAFC] rounded-2xl border border-slate-300/60 shadow-2xs flex flex-col items-center justify-center min-w-[140px]"
             >
-              <span className="font-black text-xs md:text-sm tracking-wider text-slate-800 group-hover:text-[#3F6212] transition-colors">
+              <span className="font-black text-xs md:text-sm tracking-wider text-slate-800">
                 {brand.logo}
               </span>
-              <span className="text-[10px] text-slate-500 font-medium mt-1 flex items-center gap-1 group-hover:text-[#4D7C0F] transition-colors">
-                <Globe className="w-2.5 h-2.5" />
+              <span className="text-[10px] text-slate-500 font-medium mt-1 flex items-center gap-1">
+                <Globe className="w-2.5 h-2.5 text-[#4D7C0F]" />
                 <span>{brand.country}</span>
               </span>
-            </Link>
+            </div>
           ))}
-        </div>
-
-        {/* Quick Link to Catalog */}
-        <div className="mt-8 text-center">
-          <Link
-            href="/catalogue"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#3F6212] hover:bg-[#E7EFE0] bg-[#F8FAFC] px-4 py-2 rounded-full border border-[#C8DAB8] transition-all cursor-pointer"
-          >
-            <span>Explorer tous les produits par marques dans le catalogue</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
       </div>
     </section>

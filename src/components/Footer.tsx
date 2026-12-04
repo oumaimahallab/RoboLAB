@@ -3,21 +3,22 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Phone, Mail, MapPin, Clock, ShieldCheck } from "lucide-react";
+import { Phone, Mail, Clock, ShieldCheck } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
 import EditableSection from "@/components/cms/EditableSection";
+import MapPinButton from "@/components/MapPinButton";
 
 export default function Footer() {
   const { content } = useCms();
   const footerData = content?.footer || {
     aboutText:
       "Votre partenaire au Maroc en équipements de laboratoire, métrologie de précision, verrerie certifiée et réactifs analytiques.",
-    addressCasablanca: "Boulevard Sidi Bernoussi, Quartier Industriel, Casablanca",
+    addressCasablanca: "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390",
     phoneCasablanca: "+212 (0) 522 35 06 66",
     addressAgadir: "Riad Salam, Agadir",
     phoneAgadir: "+212 (0) 528 29 25 91",
     email: "commercial@robolab-tech.com",
-    hours: "Lun - Ven : 08h30 - 18h00 | Sam : 09h00 - 13h00",
+    hours: "Lun - Ven : 09h00 - 18h00 | Sam : 09h00 - 12h00",
     copyrightText: "© 2026 ROBOLAB TECHNOLOGY SARL. Tous droits réservés."
   };
 
@@ -101,7 +102,11 @@ export default function Footer() {
               </h4>
               <ul className="space-y-3 text-slate-600">
                 <li className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-[#4D7C0F] shrink-0 mt-0.5" />
+                  <MapPinButton
+                    address={footerData.addressCasablanca || "Boulevard Sidi Bernoussi, Quartier Industriel, Casablanca, Maroc"}
+                    className="mt-0.5"
+                    iconClassName="w-4 h-4 text-[#4D7C0F]"
+                  />
                   <span>
                     <strong className="text-slate-800">Casablanca :</strong> {footerData.addressCasablanca}
                   </span>

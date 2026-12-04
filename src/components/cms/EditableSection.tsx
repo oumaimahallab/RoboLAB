@@ -33,7 +33,7 @@ export default function EditableSection({
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`relative transition-all duration-200 ${className} ${
+      className={`${className.includes("sticky") ? "" : "relative"} transition-all duration-200 ${className} ${
         isCurrentlyEditing
           ? "ring-2 ring-lime-500 rounded-3xl"
           : isHovered

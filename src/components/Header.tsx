@@ -6,19 +6,34 @@ import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { Menu, X, MessageCircle, Search, ChevronDown } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
+import { useAdmin } from "@/context/AdminContext";
 import EditableSection from "@/components/cms/EditableSection";
 import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
 import { PRODUCTS } from "@/data/products";
+import { Product } from "@/types";
 
 export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
   const { content } = useCms();
+  const { refreshTrigger } = useAdmin();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [catalogueDropdownOpen, setCatalogueDropdownOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
+  const [liveProducts, setLiveProducts] = useState<Product[]>(PRODUCTS);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    fetch("/api/products")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.products) {
+          setLiveProducts(data.products);
+        }
+      })
+      .catch(() => {});
+  }, [refreshTrigger]);
 
   const headerData = content?.header || {
     phoneDisplay: "06 79 70 62 24",
@@ -62,9 +77,9 @@ export default function Header() {
   };
 
   return (
-    <EditableSection sectionId="header" title="En-tête & Coordonnées">
+    <EditableSection sectionId="header" title="En-tête & Coordonnées" className="sticky top-0 z-40">
       {/* Header H1 — Suisse Minimaliste • Aluminium Satiné & Vert Sauge */}
-      <header className="sticky top-0 z-40 w-full bg-[#E4E9F0]/95 backdrop-blur-md border-b border-slate-300/70">
+      <header className="w-full bg-[#E4E9F0]/95 backdrop-blur-md border-b border-slate-300/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="flex items-center justify-between h-20 gap-6">
             {/* Left: Clean Brand Logo */}
@@ -79,9 +94,14 @@ export default function Header() {
                   priority
                 />
               </div>
-              <div className="flex items-baseline tracking-tight">
-                <span className="text-xl font-black text-[#4D7C0F]">ROBO</span>
-                <span className="text-xl font-black text-slate-800">LAB</span>
+              <div>
+                <div className="flex items-baseline tracking-tight leading-none">
+                  <span className="text-xl font-black text-[#4D7C0F]">ROBO</span>
+                  <span className="text-xl font-black text-slate-800">LAB</span>
+                </div>
+                <p className="text-[9px] font-bold tracking-[0.22em] text-slate-500 uppercase mt-0.5">
+                  TECHNOLOGY
+                </p>
               </div>
             </Link>
 
@@ -209,7 +229,7 @@ export default function Header() {
               className="hidden lg:block absolute left-4 right-4 top-full z-50"
             >
               <CatalogueAlphabetIndex
-                products={PRODUCTS}
+                products={liveProducts}
                 isDropdown
                 onClose={() => setCatalogueDropdownOpen(false)}
               />

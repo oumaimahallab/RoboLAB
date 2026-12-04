@@ -12,7 +12,6 @@ import {
   FlaskConical,
   Atom,
   Package,
-  ShieldCheck,
   ChevronRight
 } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
@@ -128,21 +127,6 @@ export default function HomePage() {
                     priority
                     className="object-cover object-center"
                   />
-
-                  {/* Subtle floating pearl badge in bottom-left corner */}
-                  <div className="hidden sm:flex items-center gap-2.5 absolute bottom-4 left-4 px-4 py-2.5 rounded-2xl bg-[#F8FAFC]/92 backdrop-blur-md border border-slate-200/80 shadow-sm">
-                    <div className="w-8 h-8 rounded-xl bg-[#E7EFE0] border border-[#C8DAB8] flex items-center justify-center shrink-0">
-                      <ShieldCheck className="w-4 h-4 text-[#4D7C0F]" />
-                    </div>
-                    <div className="leading-tight">
-                      <p className="text-[11px] font-bold text-slate-900">
-                        Métrologie & SAV Certifié
-                      </p>
-                      <p className="text-[10px] text-slate-600">
-                        Casablanca • Agadir • Tanger
-                      </p>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>

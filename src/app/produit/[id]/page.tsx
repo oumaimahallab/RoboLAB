@@ -98,21 +98,21 @@ export default function PublicProductDetailPage() {
   }
 
   return (
-    <div className="bg-slate-50 min-h-screen py-8 md:py-12">
+    <div className="bg-[#EEF2F6] min-h-screen py-8 md:py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Breadcrumb Navigation */}
         <nav aria-label="Fil d'Ariane" className="flex items-center flex-wrap gap-2 text-xs text-slate-500">
-          <Link href="/" className="hover:text-lime-700 font-medium transition-colors">
+          <Link href="/" className="hover:text-[#4D7C0F] font-medium transition-colors">
             Accueil
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-          <Link href="/catalogue" className="hover:text-lime-700 font-medium transition-colors">
+          <Link href="/catalogue" className="hover:text-[#4D7C0F] font-medium transition-colors">
             Catalogue
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
           <Link
             href={`/catalogue?categorie=${product.category}`}
-            className="hover:text-lime-700 font-medium transition-colors"
+            className="hover:text-[#4D7C0F] font-medium transition-colors"
           >
             {product.categoryLabel || product.category}
           </Link>
@@ -121,20 +121,20 @@ export default function PublicProductDetailPage() {
         </nav>
 
         {/* Product Main Card */}
-        <div className="bg-white rounded-3xl p-6 md:p-10 border border-slate-200 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 relative">
-          {/* Admin Edit Link if in visual edit mode */}
+        <div className="bg-[#F8FAFC] rounded-3xl p-6 md:p-10 border border-slate-300/60 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 relative">
+          {/* Clean Soft Admin Edit Bar if in visual edit mode */}
           {isAdmin && editMode && (
-            <div className="lg:col-span-12 -mt-4 mb-2 p-3 bg-slate-950 text-white rounded-2xl border border-lime-500/40 flex items-center justify-between text-xs">
-              <span className="text-lime-400 font-bold flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-lime-400 animate-pulse"></span>
-                <span>Mode Admin Actif sur cette fiche produit</span>
+            <div className="lg:col-span-12 -mt-2 mb-1 p-3.5 bg-[#E7EFE0] text-[#3F6212] rounded-2xl border border-[#C8DAB8] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="font-semibold flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#4D7C0F]"></span>
+                <span>Aperçu fiche produit (Session Admin active)</span>
               </span>
               <Link
                 href={`/admin/products/${product.id}/edit`}
-                className="px-3 py-1 bg-lime-500 text-slate-950 rounded-lg font-black text-[11px] flex items-center gap-1.5 hover:bg-lime-400"
+                className="px-4 py-1.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white rounded-full font-semibold text-[11px] flex items-center gap-1.5 transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>Modifier cette fiche dans le Back-Office</span>
+                <span>Modifier cette fiche</span>
               </Link>
             </div>
           )}

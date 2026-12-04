@@ -1,18 +1,13 @@
 import React from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   CheckCircle2,
   Users,
   Award,
-  ArrowRight,
   Wrench,
-  Clock,
-  MapPin,
-  Phone
+  Clock
 } from "lucide-react";
 import BrandMarquee from "@/components/BrandMarquee";
-import { siteConfig } from "@/config/site";
 
 export const metadata = {
   title: "À Propos de ROBOLAB | Partenaire en Solutions et Équipements de Laboratoire au Maroc",
@@ -173,56 +168,6 @@ export default function AProposPage() {
       {/* 3. BANDEAU DES MARQUES PARTENAIRES (BRAND MARQUEE)        */}
       {/* ========================================================= */}
       <BrandMarquee />
-
-      {/* ========================================================= */}
-      {/* 4. PRÉSENCE NATIONALE — 3 PÔLES AU MAROC                  */}
-      {/* ========================================================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-          <div className="space-y-1.5">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#4D7C0F]">
-              Proximité & Logistique
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-              Notre Présence au Maroc
-            </h2>
-          </div>
-          <Link
-            href="/contact"
-            className="text-xs font-semibold text-[#4D7C0F] hover:text-[#3F6212] inline-flex items-center gap-1.5"
-          >
-            <span>Prendre rendez-vous dans une agence</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {siteConfig.branches.map((branch, idx) => (
-            <div
-              key={idx}
-              className="p-6 rounded-2xl bg-[#F8FAFC] border border-slate-300/60 shadow-2xs flex flex-col justify-between space-y-5"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="px-3 py-1 rounded-full bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8] text-[11px] font-semibold">
-                    {branch.name}
-                  </span>
-                  <MapPin className="w-4 h-4 text-[#4D7C0F] shrink-0" />
-                </div>
-                <h3 className="text-lg font-black text-slate-900">{branch.city}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {branch.address}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200/80 flex items-center gap-2 text-xs font-mono text-slate-700">
-                <Phone className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
-                <span className="truncate">{branch.phone}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

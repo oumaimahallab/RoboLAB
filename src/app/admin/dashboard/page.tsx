@@ -2,23 +2,16 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Package,
   Plus,
-  FileText,
-  Sliders,
-  Globe,
-  TrendingUp,
-  Clock,
-  ArrowRight,
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
+  Inbox,
+  AlertCircle,
   MessageCircle,
-  ExternalLink,
-  ChevronRight
+  ChevronRight,
+  Globe,
+  RefreshCw
 } from "lucide-react";
 import { Product } from "@/types";
 import { useAdmin } from "@/context/AdminContext";
@@ -62,10 +55,15 @@ export default function AdminDashboardPage() {
   }, []);
 
   const totalProducts = products.length;
-  const inStockProducts = products.filter((p) => p.inStock !== false).length;
-  const onOrderProducts = totalProducts - inStockProducts;
-  const totalRequests = quotes.length + contacts.length;
-  const newRequests = quotes.filter((q) => q.status === "Nouveau" || !q.status).length;
+  const outOfStockProducts = products.filter((p) => p.inStock === false).length;
+  const allRequests = [
+    ...quotes.map((q) => ({ ...q, _type: "Devis" })),
+    ...contacts.map((c) => ({ ...c, _type: "Contact" }))
+  ].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+  const pendingRequests = allRequests.filter(
+    (r) => !r.status || r.status === "Nouveau"
+  ).length;
 
   const handleGoToVisualEdit = () => {
     setViewMode("editor");
@@ -74,272 +72,217 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-8">
-      {/* Top Banner / Welcome */}
-      <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 p-6 md:p-8 rounded-3xl border border-slate-800 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-lime-500/20 text-lime-400 border border-lime-500/30 uppercase tracking-wider">
-              Centre de Contrôle
-            </span>
-            <span className="text-xs text-slate-400">ROBOLAB TECHNOLOGY</span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-black text-white">
-            Tableau de Bord Administrateur
+      {/* Clean Welcome Header */}
+      <div className="bg-[#F8FAFC] p-6 md:p-8 rounded-3xl border border-slate-300/60 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-1.5">
+          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8] uppercase tracking-wider">
+            Vue d&apos;ensemble
+          </span>
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
+            Bonjour, Administrateur ROBOLAB
           </h1>
-          <p className="text-xs text-slate-400 max-w-xl">
-            Gérez en temps réel vos équipements de laboratoire, traitez les devis reçus et modifiez le contenu public du site.
+          <p className="text-xs text-slate-600 max-w-xl">
+            Pilotez votre catalogue, répondez aux demandes de devis et ajustez vos contenus en toute simplicité.
           </p>
         </div>
 
-        {/* Visual Edit CTA */}
-        <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-          <button
-            onClick={handleGoToVisualEdit}
-            className="px-5 py-3.5 bg-lime-500 hover:bg-lime-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-lime-500/10 transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
-          >
-            <Globe className="w-4 h-4 text-slate-950 group-hover:rotate-12 transition-transform" />
-            <span>Voir / Modifier le site en direct</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link
             href="/admin/products/create"
-            className="px-5 py-3.5 bg-slate-800 hover:bg-slate-750 text-white font-bold text-xs rounded-xl border border-slate-700 transition-colors flex items-center justify-center gap-2"
+            className="px-5 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-semibold text-xs transition-colors shadow-2xs inline-flex items-center gap-1.5"
           >
-            <Plus className="w-4 h-4 text-lime-400" />
-            <span>+ Ajouter un Produit</span>
+            <Plus className="w-4 h-4" />
+            <span>Ajouter un produit</span>
           </Link>
+
+          <button
+            type="button"
+            onClick={handleGoToVisualEdit}
+            className="px-5 py-2.5 rounded-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Globe className="w-4 h-4 text-[#4D7C0F]" />
+            <span>Éditer le site</span>
+          </button>
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Products */}
-        <div className="bg-slate-950 p-5 rounded-2xl border border-slate-800 space-y-3">
+      {/* 3 Essential KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        {/* KPI 1: Products */}
+        <Link
+          href="/admin/products"
+          className="group bg-[#F8FAFC] hover:bg-white p-6 rounded-2xl border border-slate-300/60 hover:border-[#4D7C0F]/50 shadow-2xs transition-all space-y-3"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400">Catalogue Total</span>
-            <div className="p-2 bg-slate-900 rounded-xl text-lime-400 border border-slate-800">
+            <span className="text-xs font-semibold text-slate-600">Produits actifs</span>
+            <div className="p-2 rounded-xl bg-[#E7EFE0] text-[#4D7C0F]">
               <Package className="w-4 h-4" />
             </div>
           </div>
           <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-white">{totalProducts}</span>
-            <Link
-              href="/admin/products"
-              className="text-[11px] font-bold text-lime-400 hover:underline flex items-center gap-1"
-            >
+            <span className="text-3xl font-black text-slate-900">
+              {loading ? "—" : totalProducts}
+            </span>
+            <span className="text-xs font-semibold text-[#4D7C0F] inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
               <span>Gérer</span>
-              <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-          <p className="text-[11px] text-slate-500">
-            Équipements actifs publiés sur le site
-          </p>
-        </div>
-
-        {/* Card 2: Quotes & Requests */}
-        <div className="bg-slate-950 p-5 rounded-2xl border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400">Demandes & Devis</span>
-            <div className="p-2 bg-slate-900 rounded-xl text-blue-400 border border-slate-800">
-              <FileText className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-white">{totalRequests}</span>
-            <Link
-              href="/admin/requests"
-              className="text-[11px] font-bold text-blue-400 hover:underline flex items-center gap-1"
-            >
-              <span>Consulter</span>
-              <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-          <p className="text-[11px] text-slate-500">
-            {newRequests} nouveau(x) devis à traiter
-          </p>
-        </div>
-
-        {/* Card 3: In Stock */}
-        <div className="bg-slate-950 p-5 rounded-2xl border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400">Disponibilité Immédiate</span>
-            <div className="p-2 bg-slate-900 rounded-xl text-emerald-400 border border-slate-800">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-emerald-400">{inStockProducts}</span>
-            <span className="text-[11px] text-slate-500">
-              {totalProducts ? Math.round((inStockProducts / totalProducts) * 100) : 0}% en stock
+              <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
-          <p className="text-[11px] text-slate-500">Expédition 24/48h au Maroc</p>
-        </div>
+          <p className="text-[11px] text-slate-500">
+            Visibles dans le catalogue et l&apos;index A–Z
+          </p>
+        </Link>
 
-        {/* Card 4: Sur Commande */}
-        <div className="bg-slate-950 p-5 rounded-2xl border border-slate-800 space-y-3">
+        {/* KPI 2: Requests & Quotes */}
+        <Link
+          href="/admin/requests"
+          className="group bg-[#F8FAFC] hover:bg-white p-6 rounded-2xl border border-slate-300/60 hover:border-[#4D7C0F]/50 shadow-2xs transition-all space-y-3"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400">Sur Commande</span>
-            <div className="p-2 bg-slate-900 rounded-xl text-amber-400 border border-slate-800">
-              <Clock className="w-4 h-4" />
+            <span className="text-xs font-semibold text-slate-600">Demandes & Devis</span>
+            <div className="p-2 rounded-xl bg-[#E7EFE0] text-[#4D7C0F]">
+              <Inbox className="w-4 h-4" />
             </div>
           </div>
           <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-amber-400">{onOrderProducts}</span>
-            <span className="text-[11px] text-slate-500">Délai import</span>
+            <span className="text-3xl font-black text-slate-900">
+              {loading ? "—" : allRequests.length}
+            </span>
+            <span className="text-xs font-semibold text-[#4D7C0F] inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              <span>Ouvrir</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </span>
           </div>
-          <p className="text-[11px] text-slate-500">Fournisseurs partenaires</p>
-        </div>
+          <p className="text-[11px] text-slate-500">
+            {pendingRequests} nouvelle(s) demande(s) en attente
+          </p>
+        </Link>
+
+        {/* KPI 3: Stock alerts */}
+        <Link
+          href="/admin/products"
+          className="group bg-[#F8FAFC] hover:bg-white p-6 rounded-2xl border border-slate-300/60 hover:border-[#4D7C0F]/50 shadow-2xs transition-all space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-600">Sur commande</span>
+            <div className="p-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/70">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline justify-between">
+            <span className="text-3xl font-black text-slate-900">
+              {loading ? "—" : outOfStockProducts}
+            </span>
+            <span className="text-xs font-semibold text-slate-600 inline-flex items-center gap-0.5 group-hover:text-[#4D7C0F]">
+              <span>Vérifier</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Produits marqués hors stock / sur commande
+          </p>
+        </Link>
       </div>
 
-      {/* Two columns: Recent Quotes & Recent Products */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Recent Quotes */}
-        <div className="bg-slate-950 rounded-3xl border border-slate-800 p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-850 pb-4">
-            <div className="flex items-center gap-2.5">
-              <FileText className="w-5 h-5 text-lime-400" />
-              <h2 className="text-sm font-bold text-white">Dernières Demandes de Devis</h2>
-            </div>
-            <Link
-              href="/admin/requests"
-              className="text-xs font-bold text-lime-400 hover:underline flex items-center gap-1"
-            >
-              <span>Voir tout</span>
-              <ChevronRight className="w-3 h-3" />
-            </Link>
+      {/* Recent Requests Inbox Preview */}
+      <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-2xs overflow-hidden">
+        <div className="px-6 py-5 border-b border-slate-200/80 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-black text-slate-900">
+              Dernières Demandes Clients
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Messages reçus depuis le formulaire de contact et le panier de devis.
+            </p>
           </div>
 
-          <div className="space-y-3">
-            {quotes.slice(0, 5).map((q: any) => {
-              const cleanPhone = (q.phone || "").replace(/[^0-9]/g, "");
-              const waUrl = cleanPhone
-                ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
-                    `Bonjour ${q.fullName}, suite à votre demande de devis ROBOLAB (#${q.quoteReference || q.id})...`
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={loadData}
+              className="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer"
+              title="Actualiser"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+            <Link
+              href="/admin/requests"
+              className="text-xs font-semibold text-[#4D7C0F] hover:underline"
+            >
+              Tout voir →
+            </Link>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            Chargement des demandes…
+          </div>
+        ) : allRequests.length === 0 ? (
+          <div className="p-10 text-center space-y-2">
+            <p className="text-sm font-semibold text-slate-700">
+              Aucune demande enregistrée pour le moment
+            </p>
+            <p className="text-xs text-slate-500">
+              Dès qu&apos;un visiteur envoie un message ou un devis, il apparaîtra ici.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-200/80">
+            {allRequests.slice(0, 5).map((req, idx) => {
+              const clientName = req.name || req.client?.name || "Client";
+              const clientPhone = req.phone || req.client?.phone || "";
+              const company = req.company || req.client?.company || "";
+              const cleanPhone = clientPhone.replace(/[^0-9]/g, "");
+              const waLink = cleanPhone
+                ? `https://wa.me/${cleanPhone.startsWith("0") ? "212" + cleanPhone.slice(1) : cleanPhone}?text=${encodeURIComponent(
+                    `Bonjour ${clientName}, suite à votre demande ROBOLAB (Ticket ${req.id || ""})…`
                   )}`
-                : null;
+                : `https://wa.me/${siteConfig.contact.whatsapp}`;
 
               return (
                 <div
-                  key={q.id}
-                  className="p-3.5 bg-slate-900/80 rounded-2xl border border-slate-850 hover:border-slate-800 transition-colors flex items-center justify-between gap-3 text-xs"
+                  key={req.id || idx}
+                  className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white transition-colors"
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-lime-400 text-[11px]">
-                        {q.quoteReference || q.id}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]">
+                        {req._type}
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-slate-800 text-slate-300">
-                        {q.city || "Maroc"}
-                      </span>
+                      {req.id && (
+                        <span className="text-[11px] font-mono text-slate-500">
+                          #{req.id}
+                        </span>
+                      )}
+                      <strong className="text-xs font-bold text-slate-900">
+                        {clientName}
+                      </strong>
+                      {company && (
+                        <span className="text-xs text-slate-500">• {company}</span>
+                      )}
                     </div>
-                    <p className="font-semibold text-white truncate">
-                      {q.fullName} • <span className="text-slate-400">{q.company || "Particulier"}</span>
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      {q.totalItems ? `${q.totalItems} article(s)` : "Demande d'information"}
+                    <p className="text-xs text-slate-600 line-clamp-1">
+                      {req.subject || req.message || `${req.items?.length || 1} équipement(s) demandé(s)`}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {waUrl && (
-                      <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-2.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded-xl font-bold text-[11px] flex items-center gap-1 transition-colors"
-                        title="Répondre au client sur WhatsApp"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="hidden sm:inline">WhatsApp</span>
-                      </a>
-                    )}
+                    <a
+                      href={waLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-[11px] font-semibold transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Répondre WhatsApp</span>
+                    </a>
                   </div>
                 </div>
               );
             })}
-
-            {quotes.length === 0 && !loading && (
-              <p className="text-xs text-slate-500 text-center py-8">
-                Aucune demande de devis pour le moment.
-              </p>
-            )}
           </div>
-        </div>
-
-        {/* Recent Products */}
-        <div className="bg-slate-950 rounded-3xl border border-slate-800 p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-850 pb-4">
-            <div className="flex items-center gap-2.5">
-              <Package className="w-5 h-5 text-lime-400" />
-              <h2 className="text-sm font-bold text-white">Catalogue Récent</h2>
-            </div>
-            <Link
-              href="/admin/products"
-              className="text-xs font-bold text-lime-400 hover:underline flex items-center gap-1"
-            >
-              <span>Gérer les {totalProducts} produits</span>
-              <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-
-          <div className="space-y-3">
-            {products.slice(0, 5).map((p) => (
-              <div
-                key={p.id}
-                className="p-3 bg-slate-900/80 rounded-2xl border border-slate-850 hover:border-slate-800 transition-colors flex items-center justify-between gap-3 text-xs"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative w-10 h-10 rounded-xl bg-slate-800 overflow-hidden shrink-0 border border-slate-800">
-                    {p.image ? (
-                      <Image
-                        src={p.image}
-                        alt={p.name}
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-slate-500">
-                        <Package className="w-4 h-4" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="font-bold text-white truncate">{p.name}</p>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                      <span className="font-mono text-lime-400">{p.reference}</span>
-                      <span>•</span>
-                      <span>{p.brand}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      p.inStock !== false
-                        ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                        : "bg-amber-500/20 text-amber-400 border-amber-500/30"
-                    }`}
-                  >
-                    {p.inStock !== false ? "En stock" : "Sur cde"}
-                  </span>
-
-                  <Link
-                    href={`/admin/products/${p.id}/edit`}
-                    className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
-                    title="Modifier"
-                  >
-                    <Sliders className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -2,21 +2,15 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  FileText,
+  Inbox,
   MessageCircle,
   Mail,
   Phone,
   Building2,
   MapPin,
-  Calendar,
-  CheckCircle2,
-  Clock,
   Trash2,
   Search,
-  Filter,
-  RefreshCw,
-  ExternalLink,
-  ChevronDown
+  RefreshCw
 } from "lucide-react";
 
 export default function AdminRequestsPage() {
@@ -59,6 +53,9 @@ export default function AdminRequestsPage() {
         setQuotes((prev) =>
           prev.map((q) => (q.id === id || q.quoteReference === id ? { ...q, status } : q))
         );
+        if (selectedItem?.id === id) {
+          setSelectedItem((prev: any) => (prev ? { ...prev, status } : null));
+        }
       }
     } catch (err) {
       console.error(err);
@@ -66,7 +63,7 @@ export default function AdminRequestsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Voulez-vous supprimer définitivement cette demande du tableau de bord ?")) return;
+    if (!confirm("Voulez-vous supprimer définitivement cette demande ?")) return;
 
     try {
       const res = await fetch(`/api/admin/requests?id=${encodeURIComponent(id)}`, {
@@ -83,7 +80,6 @@ export default function AdminRequestsPage() {
     }
   };
 
-  // Combine and sort by date descending
   const allRequests = [
     ...quotes.map((q) => ({ ...q, type: "quote" })),
     ...contacts.map((c) => ({
@@ -104,7 +100,6 @@ export default function AdminRequestsPage() {
     }))
   ].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
-  // Deduplicate if ID matches
   const uniqueRequests = allRequests.filter(
     (item, index, self) => index === self.findIndex((t) => t.id === item.id)
   );
@@ -127,330 +122,233 @@ export default function AdminRequestsPage() {
     return true;
   });
 
+  const getWhatsAppReplyUrl = (item: any) => {
+    const cleanPhone = (item.phone || "").replace(/[^0-9]/g, "");
+    const formattedPhone = cleanPhone.startsWith("0") ? `212${cleanPhone.slice(1)}` : cleanPhone;
+    const msg = `Bonjour ${item.fullName || ""}, suite à votre demande ROBOLAB (Ticket ${item.quoteReference || item.id})…`;
+    return formattedPhone
+      ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/212679706224?text=${encodeURIComponent(msg)}`;
+  };
+
   return (
     <div className="space-y-6">
-      {/* Title */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-black text-white flex items-center gap-2.5">
-            <FileText className="w-6 h-6 text-lime-400" />
-            <span>Demandes de Devis & Messages Clients</span>
+          <h1 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2.5">
+            <Inbox className="w-6 h-6 text-[#4D7C0F]" />
+            <span>Demandes & Devis Clients</span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Traitez les demandes de devis et réclamations envoyées depuis le site.
+          <p className="text-xs text-slate-600 mt-1">
+            Boîte de réception unifiée pour tous les devis et messages du site.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={loadRequests}
-          disabled={loading}
-          className="px-4 py-2.5 bg-slate-800 hover:bg-slate-750 text-white font-bold text-xs rounded-xl border border-slate-700 flex items-center gap-2 transition-colors self-start sm:self-auto cursor-pointer"
+          className="px-4 py-2 rounded-full bg-[#F8FAFC] hover:bg-white border border-slate-300 text-slate-700 text-xs font-semibold inline-flex items-center gap-2 self-start sm:self-auto cursor-pointer"
         >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           <span>Actualiser</span>
         </button>
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-        <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative flex-1 max-w-md">
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Rechercher client, société, ticket (ex: RB-DEV-123)..."
-              className="w-full pl-9 pr-4 py-2.5 text-xs bg-slate-900 border border-slate-750 rounded-xl text-white placeholder-slate-400 focus:ring-2 focus:ring-lime-500 focus:outline-none"
-            />
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-          </div>
+      <div className="bg-[#F8FAFC] p-4 rounded-2xl border border-slate-300/60 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Rechercher client, société, ticket..."
+            className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F]"
+          />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+        </div>
 
-          <div className="flex items-center gap-2">
+        <div className="inline-flex items-center p-1 rounded-full bg-[#E4E9F0] border border-slate-300/70">
+          {(["all", "quotes", "contacts"] as const).map((tab) => (
             <button
-              onClick={() => setTypeFilter("all")}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                typeFilter === "all"
-                  ? "bg-lime-500 text-slate-950"
-                  : "bg-slate-900 text-slate-300 hover:bg-slate-850"
+              key={tab}
+              type="button"
+              onClick={() => setTypeFilter(tab)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                typeFilter === tab
+                  ? "bg-[#4D7C0F] text-white shadow-2xs"
+                  : "text-slate-700 hover:text-slate-900"
               }`}
             >
-              Tous ({uniqueRequests.length})
+              {tab === "all" ? "Tout" : tab === "quotes" ? "Devis" : "Contacts"}
             </button>
-            <button
-              onClick={() => setTypeFilter("quotes")}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                typeFilter === "quotes"
-                  ? "bg-lime-500 text-slate-950"
-                  : "bg-slate-900 text-slate-300 hover:bg-slate-850"
-              }`}
-            >
-              Devis
-            </button>
-            <button
-              onClick={() => setTypeFilter("contacts")}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                typeFilter === "contacts"
-                  ? "bg-lime-500 text-slate-950"
-                  : "bg-slate-900 text-slate-300 hover:bg-slate-850"
-              }`}
-            >
-              Contacts
-            </button>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* Grid of Requests */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* List of Cards */}
-        <div className="lg:col-span-2 space-y-3">
-          {filteredRequests.map((req) => {
-            const cleanPhone = (req.phone || "").replace(/[^0-9]/g, "");
-            const waUrl = cleanPhone
-              ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
-                  `Bonjour ${req.fullName}, suite à votre demande ROBOLAB (${req.id})...`
-                )}`
-              : null;
-
-            const isSelected = selectedItem?.id === req.id;
-
-            return (
-              <div
-                key={req.id}
-                onClick={() => setSelectedItem(req)}
-                className={`p-5 rounded-2xl border transition-all cursor-pointer space-y-4 ${
-                  isSelected
-                    ? "bg-slate-900 border-lime-500 ring-1 ring-lime-500/50 shadow-xl"
-                    : "bg-slate-950 border-slate-800 hover:border-slate-750"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-850/80 pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-lime-400 text-xs bg-lime-500/10 px-2.5 py-1 rounded-lg border border-lime-500/20">
-                      #{req.quoteReference || req.id}
-                    </span>
-                    <span className="text-[11px] font-bold text-slate-400 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-800">
-                      {req.type === "quote" ? "📋 Demande Devis" : "✉️ Formulaire Contact"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" />
-                      <span>
-                        {req.createdAt
-                          ? new Date(req.createdAt).toLocaleDateString("fr-FR", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit"
-                            })
-                          : "Récent"}
-                      </span>
-                    </span>
-
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(req.id);
-                      }}
-                      className="p-1.5 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
-                      title="Supprimer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Client info summary */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Client & Société</span>
-                    <p className="font-bold text-white text-sm">{req.fullName}</p>
-                    <p className="text-slate-300 flex items-center gap-1">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{req.company || "Particulier / Labo"}</span>
-                    </p>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Localisation & Contact</span>
-                    <p className="text-slate-200 flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{req.city || "Maroc"}</span>
-                    </p>
-                    <p className="text-slate-300 font-mono text-[11px]">{req.phone || "Tél non renseigné"}</p>
-                  </div>
-                </div>
-
-                {/* Articles summary or message */}
-                {req.items && req.items.length > 0 ? (
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 text-xs space-y-1">
-                    <span className="text-[11px] font-bold text-lime-400 uppercase tracking-wider block">
-                      {req.items.length} équipement(s) demandé(s) :
-                    </span>
-                    <ul className="divide-y divide-slate-800/60">
-                      {req.items.slice(0, 3).map((it: any, i: number) => (
-                        <li key={i} className="py-1 text-slate-300 flex justify-between">
-                          <span>
-                            {it.product?.name || "Équipement"} ({it.product?.reference || "N/A"})
-                          </span>
-                          <span className="font-bold text-white">Qté: {it.quantity || 1}</span>
-                        </li>
-                      ))}
-                      {req.items.length > 3 && (
-                        <li className="pt-1 text-[11px] text-slate-400 italic">
-                          + {req.items.length - 3} autre(s) équipement(s)...
-                        </li>
-                      )}
-                    </ul>
-                  </div>
-                ) : req.notes ? (
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 text-xs">
-                    <span className="text-[11px] font-bold text-slate-400 block mb-1">Message :</span>
-                    <p className="text-slate-300 line-clamp-2">{req.notes}</p>
-                  </div>
-                ) : null}
-
-                {/* Quick actions buttons */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={req.status || "Nouveau"}
-                      onChange={(e) => {
-                        e.stopPropagation();
-                        handleUpdateStatus(req.id, e.target.value);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-xs p-1.5 bg-slate-900 border border-slate-750 rounded-lg text-slate-200 focus:ring-1 focus:ring-lime-500 cursor-pointer"
-                    >
-                      <option value="Nouveau">🟡 Nouveau</option>
-                      <option value="En cours">🔵 En cours d&apos;étude</option>
-                      <option value="Devis envoyé">🟢 Devis Envoyé</option>
-                      <option value="Traité">✅ Traité / Finalisé</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {waUrl && (
-                      <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-xs"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>Répondre WhatsApp</span>
-                      </a>
-                    )}
-
-                    {req.email && (
-                      <a
-                        href={`mailto:${req.email}?subject=Suite%20%C3%A0%20votre%20demande%20ROBOLAB%20%23${req.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-850 text-slate-300 font-bold rounded-xl text-xs border border-slate-750 flex items-center gap-1.5 transition-colors"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>Email</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {filteredRequests.length === 0 && !loading && (
-            <div className="p-12 text-center bg-slate-950 rounded-3xl border border-slate-800 text-slate-500 text-xs">
-              Aucune demande ne correspond aux critères de recherche.
+      {/* 2-Column Clean Inbox */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left List (5 cols) */}
+        <div className="lg:col-span-5 bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-2xs overflow-hidden divide-y divide-slate-200/80">
+          {loading ? (
+            <div className="p-8 text-center text-xs text-slate-500">Chargement…</div>
+          ) : filteredRequests.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              Aucune demande trouvée.
             </div>
+          ) : (
+            filteredRequests.map((item) => {
+              const isSelected = selectedItem?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedItem(item)}
+                  className={`w-full text-left p-4 transition-colors cursor-pointer space-y-1.5 ${
+                    isSelected ? "bg-[#E7EFE0]/70" : "hover:bg-white"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]">
+                      {item.type === "quote" ? "Devis" : "Contact"}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      {item.quoteReference || item.id}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    {item.fullName || "Client"} {item.company ? `• ${item.company}` : ""}
+                  </p>
+                  <p className="text-[11px] text-slate-600 line-clamp-1">
+                    {item.sector || item.notes || "Demande de renseignements"}
+                  </p>
+                </button>
+              );
+            })
           )}
         </div>
 
-        {/* Detail Panel */}
-        <div className="bg-slate-950 rounded-3xl border border-slate-800 p-6 space-y-6 h-fit sticky top-24">
-          {selectedItem ? (
-            <div className="space-y-5">
-              <div className="border-b border-slate-850 pb-4">
-                <span className="font-mono text-lime-400 font-bold text-xs">
-                  {selectedItem.quoteReference || selectedItem.id}
-                </span>
-                <h3 className="text-base font-bold text-white mt-1">Détails de la demande</h3>
-                <p className="text-xs text-slate-400">Reçue le {new Date(selectedItem.createdAt || Date.now()).toLocaleString("fr-FR")}</p>
-              </div>
-
-              {/* Client info */}
-              <div className="space-y-2 text-xs">
-                <div className="p-3 bg-slate-900 rounded-xl border border-slate-850 space-y-1">
-                  <p className="font-bold text-white text-sm">{selectedItem.fullName}</p>
-                  <p className="text-slate-300">{selectedItem.company}</p>
-                  <p className="text-slate-400">Ville : {selectedItem.city || "Maroc"}</p>
-                  <p className="text-lime-400 font-mono pt-1">📞 {selectedItem.phone}</p>
-                  <p className="text-blue-400 font-mono text-[11px]">✉️ {selectedItem.email}</p>
+        {/* Right Detail Panel (7 cols) */}
+        <div className="lg:col-span-7 bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-2xs p-6 md:p-8">
+          {!selectedItem ? (
+            <div className="py-16 text-center space-y-2">
+              <Inbox className="w-8 h-8 text-slate-400 mx-auto" />
+              <p className="text-sm font-semibold text-slate-700">
+                Sélectionnez une demande à gauche
+              </p>
+              <p className="text-xs text-slate-500">
+                Vous pourrez consulter tous les détails du client et répondre directement sur WhatsApp.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200/80">
+                <div className="space-y-1">
+                  <span className="text-[11px] font-mono font-bold text-[#4D7C0F]">
+                    Ticket {selectedItem.quoteReference || selectedItem.id}
+                  </span>
+                  <h2 className="text-lg font-black text-slate-900">
+                    {selectedItem.fullName || "Client"}
+                  </h2>
+                  {selectedItem.company && (
+                    <p className="text-xs text-slate-600 flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-[#4D7C0F]" />
+                      <span>{selectedItem.company}</span>
+                    </p>
+                  )}
                 </div>
+
+                {selectedItem.type === "quote" && (
+                  <select
+                    value={selectedItem.status || "Nouveau"}
+                    onChange={(e) => handleUpdateStatus(selectedItem.id, e.target.value)}
+                    className="text-xs font-semibold px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 focus:outline-none focus:border-[#4D7C0F]"
+                  >
+                    <option value="Nouveau">Nouveau</option>
+                    <option value="En cours">En cours</option>
+                    <option value="Devis envoyé">Devis envoyé</option>
+                    <option value="Traité">Traité</option>
+                  </select>
+                )}
               </div>
 
-              {/* Items */}
+              {/* Client Contact Info */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {selectedItem.phone && (
+                  <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-2 text-slate-700">
+                    <Phone className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
+                    <span className="font-mono truncate">{selectedItem.phone}</span>
+                  </div>
+                )}
+                {selectedItem.email && (
+                  <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-2 text-slate-700">
+                    <Mail className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
+                    <span className="truncate">{selectedItem.email}</span>
+                  </div>
+                )}
+                {selectedItem.city && (
+                  <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-2 text-slate-700">
+                    <MapPin className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
+                    <span className="truncate">{selectedItem.city}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Message / Notes */}
+              {selectedItem.notes && (
+                <div className="space-y-1.5">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Message du client
+                  </h4>
+                  <p className="p-4 rounded-2xl bg-white border border-slate-200 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                    {selectedItem.notes}
+                  </p>
+                </div>
+              )}
+
+              {/* Requested Items (if Quote) */}
               {selectedItem.items && selectedItem.items.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold text-white">Articles sélectionnés :</h4>
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {selectedItem.items.map((it: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-slate-900 rounded-xl border border-slate-850 text-xs space-y-1">
-                        <p className="font-bold text-white">{it.product?.name || "Équipement"}</p>
-                        <p className="text-[11px] text-slate-400 font-mono">
-                          Réf: {it.product?.reference} • Marque: {it.product?.brand}
-                        </p>
-                        <p className="text-lime-400 font-bold">Quantité : {it.quantity || 1}</p>
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Équipements demandés ({selectedItem.items.length})
+                  </h4>
+                  <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100">
+                    {selectedItem.items.map((prod: any, i: number) => (
+                      <div key={i} className="px-4 py-3 flex items-center justify-between text-xs">
+                        <div>
+                          <p className="font-semibold text-slate-900">{prod.name}</p>
+                          <p className="text-[11px] font-mono text-slate-500">{prod.reference}</p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full bg-[#E7EFE0] text-[#3F6212] font-bold text-[11px]">
+                          Qté : {prod.quantity || 1}
+                        </span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Message */}
-              {selectedItem.notes && (
-                <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-white">Commentaires client :</h4>
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-850 text-xs text-slate-300 leading-relaxed">
-                    {selectedItem.notes}
-                  </div>
-                </div>
-              )}
+              {/* Bottom Actions */}
+              <div className="pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                <a
+                  href={getWhatsAppReplyUrl(selectedItem)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-semibold transition-colors shadow-2xs"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Répondre sur WhatsApp</span>
+                </a>
 
-              {/* Direct Actions */}
-              <div className="pt-4 border-t border-slate-850 space-y-2">
-                {selectedItem.phone && (
-                  <a
-                    href={`https://wa.me/${(selectedItem.phone || "").replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                      `Bonjour ${selectedItem.fullName}, suite à votre demande de devis ROBOLAB (#${selectedItem.id})...`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Contacter via WhatsApp</span>
-                  </a>
-                )}
-
-                {selectedItem.email && (
-                  <a
-                    href={`mailto:${selectedItem.email}?subject=Devis%20ROBOLAB%20%23${selectedItem.id}`}
-                    className="w-full py-2.5 bg-slate-900 hover:bg-slate-850 text-slate-200 font-bold text-xs rounded-xl border border-slate-750 flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Mail className="w-4 h-4 text-lime-400" />
-                    <span>Envoyer un Email Officiel</span>
-                  </a>
-                )}
+                <button
+                  type="button"
+                  onClick={() => handleDelete(selectedItem.id)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Supprimer</span>
+                </button>
               </div>
-            </div>
-          ) : (
-            <div className="text-center py-16 space-y-2 text-slate-500">
-              <FileText className="w-10 h-10 mx-auto text-slate-700" />
-              <p className="text-xs">Sélectionnez une demande dans la liste pour voir l&apos;intégralité des détails.</p>
             </div>
           )}
         </div>

@@ -172,8 +172,8 @@ export default function ServicesPage() {
               <span className="text-slate-500 text-[11px]">Pièces constructeur certifiées</span>
             </div>
             <div>
-              <strong className="text-lime-700 text-lg font-black block">Maroc Entier</strong>
-              <span className="text-slate-500 text-[11px]">Casablanca • Agadir • Tanger</span>
+              <strong className="text-[#4D7C0F] text-lg font-black block">Maroc Entier</strong>
+              <span className="text-slate-500 text-[11px]">Livraison & SAV depuis Casablanca</span>
             </div>
           </div>
         </div>
