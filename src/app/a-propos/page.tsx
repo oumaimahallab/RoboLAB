@@ -19,7 +19,7 @@ export default function AProposPage() {
   const stats = [
     { value: "2 500+", label: "Références en stock" },
     { value: "450+", label: "Laboratoires clients" },
-    { value: "15+", label: "Constructeurs mondiaux" },
+    { value: "85+", label: "Constructeurs mondiaux" },
     { value: "100%", label: "Conformité ISO & CE" },
   ];
 

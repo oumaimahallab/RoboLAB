@@ -45,44 +45,52 @@
   },
   "categoryCards": [
     {
-      "id": "balances",
-      "name": "Balances & Pesage de Précision",
-      "slug": "balances",
-      "icon": "Scale",
-      "description": "Analytiques, semi-micro et industrielles",
-      "badge": "Garantie 2 ans"
+      "id": "produits-chimiques",
+      "name": "Produits chimiques",
+      "slug": "produits-chimiques",
+      "icon": "Atom",
+      "description": "Solvants HPLC, réactifs purs et milieux de culture",
+      "badge": "Qualité Certifiée"
     },
     {
-      "id": "appareils",
-      "name": "Instruments & Appareils de Mesure",
-      "slug": "appareils",
+      "id": "instruments",
+      "name": "Instruments",
+      "slug": "instruments",
       "icon": "Gauge",
-      "description": "pH-mètres, réfractomètres, viscosimètres",
+      "description": "Balances, pH-mètres, microscopes et thermomètres",
       "badge": "Haute Précision"
     },
     {
-      "id": "optique",
-      "name": "Équipements & Appareils de Laboratoire",
-      "slug": "optique",
-      "icon": "Microscope",
-      "description": "Microscopes, hottes, centrifugeuses",
+      "id": "mobiliers-laboratoires",
+      "name": "Mobiliers laboratoires",
+      "slug": "mobiliers-laboratoires",
+      "icon": "Building2",
+      "description": "Hottes chimiques, PSM et paillasses techniques",
+      "badge": "Sur Mesure"
+    },
+    {
+      "id": "equipements",
+      "name": "Équipements",
+      "slug": "equipements",
+      "icon": "Cpu",
+      "description": "Étuves, autoclaves, centrifugeuses et agitateurs",
       "badge": "Certifié CE"
     },
     {
-      "id": "consommables",
-      "name": "Verrerie & Consommables Scientifiques",
-      "slug": "consommables",
-      "icon": "FlaskConical",
-      "description": "Béchers, fioles borosilicaté 3.3, embouts",
-      "badge": "Stock Permanent"
+      "id": "securites-hygienes",
+      "name": "Sécurités & Hygiènes",
+      "slug": "securites-hygienes",
+      "icon": "ShieldCheck",
+      "description": "Armoires de sécurité, ATP-mètres et biocollecteurs",
+      "badge": "Normes EN / ISO"
     },
     {
-      "id": "chimie",
-      "name": "Produits Chimiques & Réactifs Analytiques",
-      "slug": "chimie",
-      "icon": "Atom",
-      "description": "Étalons certifiés, solvants purs, réactifs",
-      "badge": "Qualité Certifiée"
+      "id": "filtration",
+      "name": "Filtration",
+      "slug": "filtration",
+      "icon": "Filter",
+      "description": "Rampes de filtration, membranes et osmoseurs",
+      "badge": "Stock Permanent"
     }
   ],
   "pillars": {

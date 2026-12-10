@@ -189,17 +189,10 @@ export default function ContactPage() {
 
           {/* Right Panel: Crisp Pearl Contact Form (7 cols) */}
           <div className="lg:col-span-7 bg-[#F8FAFC] p-8 md:p-10 lg:p-12">
-            <div className="mb-7 space-y-1">
+            <div className="mb-7">
               <h2 className="text-xl font-black text-slate-900 tracking-tight">
                 Formulaire de Contact & Renseignements
               </h2>
-              <p className="text-xs text-slate-500">
-                Votre demande est transmise directement à{" "}
-                <strong className="text-slate-800 font-mono">
-                  {siteConfig.contact.recipientEmail}
-                </strong>
-                .
-              </p>
             </div>
 
             {submitted ? (

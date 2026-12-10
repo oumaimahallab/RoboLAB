@@ -12,7 +12,11 @@ import {
   FlaskConical,
   Atom,
   Package,
-  ChevronRight
+  ChevronRight,
+  Building2,
+  Cpu,
+  ShieldCheck,
+  Filter
 } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
 import EditableSection from "@/components/cms/EditableSection";
@@ -34,6 +38,14 @@ export default function HomePage() {
         return <FlaskConical className="w-5 h-5 text-[#4D7C0F]" />;
       case "Atom":
         return <Atom className="w-5 h-5 text-[#4D7C0F]" />;
+      case "Building2":
+        return <Building2 className="w-5 h-5 text-[#4D7C0F]" />;
+      case "Cpu":
+        return <Cpu className="w-5 h-5 text-[#4D7C0F]" />;
+      case "ShieldCheck":
+        return <ShieldCheck className="w-5 h-5 text-[#4D7C0F]" />;
+      case "Filter":
+        return <Filter className="w-5 h-5 text-[#4D7C0F]" />;
       default:
         return <Package className="w-5 h-5 text-[#4D7C0F]" />;
     }
@@ -140,11 +152,11 @@ export default function HomePage() {
       {categoryCards.length > 0 && (
         <EditableSection sectionId="categoryCards" title="Accès Rapide Familles">
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-14 w-full">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
               {categoryCards.map((cat) => (
                 <Link
                   key={cat.id}
-                  href={`/catalogue/${cat.slug}`}
+                  href={`/catalogue?categorie=${cat.slug}`}
                   className="group p-4 rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-300/60 hover:border-[#4D7C0F]/50 shadow-2xs hover:shadow-sm transition-all flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">

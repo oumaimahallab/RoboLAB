@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Phone, Mail, Clock, ShieldCheck } from "lucide-react";
+import { Phone, Mail, Clock } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
 import EditableSection from "@/components/cms/EditableSection";
 import MapPinButton from "@/components/MapPinButton";
@@ -54,11 +54,6 @@ export default function Footer() {
               <p className="text-xs text-slate-600 leading-relaxed max-w-sm">
                 {footerData.aboutText}
               </p>
-
-              <div className="inline-flex items-center gap-2 text-slate-700 bg-[#F8FAFC] px-3.5 py-2 rounded-xl border border-slate-300/60">
-                <ShieldCheck className="w-4 h-4 text-[#4D7C0F] shrink-0" />
-                <span className="text-[11px] font-semibold">Conforme ISO 9001 & ISO 17025</span>
-              </div>
             </div>
 
             {/* Column 2: Clean Navigation (3 cols) */}

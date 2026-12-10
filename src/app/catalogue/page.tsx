@@ -4,18 +4,15 @@ import React, { useState, useMemo, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Search,
-  Filter,
-  SlidersHorizontal,
-  ChevronDown,
   MessageCircle,
   Plus,
-  LayoutGrid,
-  ListTree
+  ArrowLeft
 } from "lucide-react";
 import { CATEGORIES, PRODUCTS } from "@/data/products";
 import ProductCard from "@/components/ProductCard";
 import ProductModal from "@/components/ProductModal";
-import CatalogueAlphabetIndex, { IndexEntry } from "@/components/CatalogueAlphabetIndex";
+import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
+import { CatalogueRubrique } from "@/data/catalogueRubriques";
 import { Product, Category } from "@/types";
 import { siteConfig } from "@/config/site";
 import { useAdmin } from "@/context/AdminContext";
@@ -25,19 +22,18 @@ function CatalogueContent() {
   const initialCategory = searchParams.get("categorie") || "all";
   const initialSearch = searchParams.get("search") || "";
   const initialViewParam = searchParams.get("view");
+  const initialRubrique = searchParams.get("rubrique");
 
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [selectedBrand, setSelectedBrand] = useState("all");
   const [viewMode, setViewMode] = useState<"index" | "cards">(
-    initialViewParam === "index"
+    initialRubrique || initialViewParam === "index"
       ? "index"
-      : initialSearch || initialCategory !== "all"
+      : initialSearch
       ? "cards"
       : "index"
   );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [productsList, setProductsList] = useState<Product[]>(PRODUCTS);
   const [categoriesList, setCategoriesList] = useState<Category[]>(CATEGORIES);
   const { refreshTrigger, isAdmin, editMode, setEditingProduct } = useAdmin();
@@ -60,24 +56,21 @@ function CatalogueContent() {
     const cat = searchParams.get("categorie");
     const q = searchParams.get("search");
     const v = searchParams.get("view");
+    const rub = searchParams.get("rubrique");
 
-    if (v === "index") {
-      setViewMode("index");
-    } else if (q || (cat && cat !== "all")) {
+    if (rub || v === "index") {
       if (cat) setSelectedCategory(cat);
-      if (q) setSearchQuery(q);
+      setViewMode("index");
+    } else if (q) {
+      if (cat) setSelectedCategory(cat);
+      setSearchQuery(q);
       setViewMode("cards");
+    } else if (cat) {
+      setSelectedCategory(cat);
     }
   }, [searchParams]);
 
-  // Extract all unique brands
-  const brands = useMemo(() => {
-    const set = new Set<string>();
-    productsList.forEach((p) => set.add(p.brand));
-    return Array.from(set);
-  }, [productsList]);
-
-  // Filtered products list
+  // Filtered products list (for search or subcategory view)
   const filteredProducts = useMemo(() => {
     return productsList.filter((product) => {
       if (selectedCategory !== "all" && product.category !== selectedCategory) {
@@ -94,40 +87,25 @@ function CatalogueContent() {
           return false;
         }
       }
-      if (selectedBrand !== "all" && product.brand !== selectedBrand) {
-        return false;
-      }
       return true;
     });
-  }, [productsList, selectedCategory, searchQuery, selectedBrand]);
+  }, [productsList, selectedCategory, searchQuery]);
 
   const resetFilters = () => {
     setSelectedCategory("all");
     setSearchQuery("");
-    setSelectedBrand("all");
   };
 
-  const handleSelectIndexEntry = (entry: IndexEntry) => {
-    if (entry.productId) {
-      const found = productsList.find((p) => p.id === entry.productId);
-      if (found) {
-        setSelectedProduct(found);
-        return;
-      }
-    }
-    setSelectedCategory("all");
-    setSelectedBrand("all");
-    setSearchQuery(entry.searchQuery || entry.label);
+  const handleSelectSubcategory = (rubrique: CatalogueRubrique, subcategory: string) => {
+    setSelectedCategory(rubrique.familyId);
+    setSearchQuery(subcategory.split("—")[0].trim());
     setViewMode("cards");
   };
-
-  const hasActiveFilters =
-    selectedCategory !== "all" || searchQuery !== "" || selectedBrand !== "all";
 
   return (
     <div className="bg-[#EEF2F6] min-h-screen py-8 md:py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Page Header + View Mode Switcher */}
+        {/* Page Header */}
         <div className="bg-[#F8FAFC] rounded-3xl p-6 md:p-8 border border-slate-300/60 shadow-xs">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div>
@@ -138,39 +116,11 @@ function CatalogueContent() {
                 Nos Équipements de Laboratoire
               </h1>
               <p className="text-xs text-slate-600 mt-1">
-                Parcourez notre répertoire alphabétique A–Z ou filtrez directement nos équipements en stock.
+                Parcourez nos 6 familles principales ou naviguez par ordre alphabétique A–Z.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* View Mode Toggle: Index A-Z vs Cartes Produits */}
-              <div className="inline-flex items-center p-1 rounded-full bg-[#E4E9F0] border border-slate-300/70">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("index")}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                    viewMode === "index"
-                      ? "bg-[#4D7C0F] text-white shadow-2xs"
-                      : "text-slate-700 hover:text-slate-900"
-                  }`}
-                >
-                  <ListTree className="w-3.5 h-3.5" />
-                  <span>Index A–Z</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("cards")}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                    viewMode === "cards"
-                      ? "bg-[#4D7C0F] text-white shadow-2xs"
-                      : "text-slate-700 hover:text-slate-900"
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>Fiches ({productsList.length})</span>
-                </button>
-              </div>
-
               {isAdmin && editMode && (
                 <button
                   type="button"
@@ -179,10 +129,10 @@ function CatalogueContent() {
                       name: "",
                       reference: "",
                       brand: "Ohaus",
-                      category: selectedCategory !== "all" ? selectedCategory : "balances",
+                      category: selectedCategory !== "all" ? selectedCategory : "instruments",
                       categoryLabel:
                         categoriesList.find((c) => c.id === selectedCategory)?.name ||
-                        "Balances & Pesage de Précision",
+                        "Instruments",
                       subcategory: "Général",
                       price: "Sur devis",
                       inStock: true,
@@ -206,15 +156,18 @@ function CatalogueContent() {
               )}
 
               {/* Quick search input */}
-              <div className="w-full sm:w-64 relative">
+              <div className="w-full sm:w-72 relative">
                 <input
                   type="text"
                   placeholder="Rechercher équipement, réf..."
                   value={searchQuery}
                   onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    if (e.target.value.trim() && viewMode === "index") {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    if (val.trim()) {
                       setViewMode("cards");
+                    } else {
+                      setViewMode("index");
                     }
                   }}
                   className="w-full pl-9 pr-4 py-2.5 text-xs bg-white border border-slate-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F]"
@@ -224,172 +177,116 @@ function CatalogueContent() {
             </div>
           </div>
 
-          {/* Quick horizontal category pills */}
+          {/* 6 Main Families Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pt-5 border-t border-slate-200/80 mt-5 no-scrollbar">
             <button
               onClick={() => {
                 setSelectedCategory("all");
-                setViewMode("cards");
               }}
               className={`px-4 py-2 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
-                viewMode === "cards" && selectedCategory === "all"
+                selectedCategory === "all"
                   ? "bg-[#4D7C0F] text-white shadow-2xs"
                   : "bg-[#E4E9F0]/70 text-slate-700 hover:bg-[#E4E9F0]"
               }`}
             >
-              Tous les produits ({productsList.length})
+              Toutes les familles
             </button>
             {categoriesList.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => {
                   setSelectedCategory(cat.id);
-                  setViewMode("cards");
                 }}
                 className={`px-4 py-2 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
-                  viewMode === "cards" && selectedCategory === cat.id
+                  selectedCategory === cat.id
                     ? "bg-[#4D7C0F] text-white shadow-2xs"
                     : "bg-[#E4E9F0]/70 text-slate-700 hover:bg-[#E4E9F0]"
                 }`}
               >
-                {cat.name.split("&")[0]}
+                {cat.name}
               </button>
             ))}
           </div>
         </div>
 
-        {/* VIEW 1: A–Z ALPHABETICAL DIRECTORY (Matching User's Reference Screenshot) */}
+        {/* VIEW 1: A–Z ALPHABETICAL DIRECTORY WITH GENERAL PREVIEW & "VOIR PLUS" */}
         {viewMode === "index" ? (
           <CatalogueAlphabetIndex
             products={productsList}
-            onSelectEntry={handleSelectIndexEntry}
+            selectedFamily={selectedCategory}
+            initialRubriqueId={initialRubrique}
+            onSelectSubcategory={handleSelectSubcategory}
           />
         ) : (
-          /* VIEW 2: FILTERABLE PRODUCT CARDS GRID */
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-            {/* Mobile filter toggle */}
-            <div className="lg:hidden col-span-1">
+          /* VIEW 2: FULL-WIDTH SEARCH / SUBCATEGORY RESULTS (NO BRAND SIDEBAR) */
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <button
-                onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
-                className="w-full py-3 px-4 bg-[#F8FAFC] border border-slate-300/80 rounded-xl font-bold text-xs text-slate-800 flex items-center justify-between shadow-2xs"
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setViewMode("index");
+                }}
+                className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#4D7C0F] transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="w-4 h-4 text-[#4D7C0F]" />
-                  <span>Filtrer par marque ({filteredProducts.length} résultats)</span>
-                </div>
-                <ChevronDown className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" />
+                <span>Retour à l&apos;index alphabétique A–Z</span>
               </button>
+
+              {searchQuery && (
+                <span className="text-xs text-slate-600">
+                  Résultats pour <strong>« {searchQuery} »</strong> ({filteredProducts.length})
+                </span>
+              )}
             </div>
 
-            {/* Sidebar */}
-            <aside
-              className={`col-span-1 lg:block ${
-                mobileFilterOpen ? "block" : "hidden"
-              } space-y-6`}
-            >
-              <div className="bg-[#F8FAFC] rounded-2xl p-5 border border-slate-300/60 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                    <Filter className="w-4 h-4 text-[#4D7C0F]" />
-                    <span>Filtrer par Marque</span>
-                  </div>
-                  {hasActiveFilters && (
-                    <button
-                      onClick={resetFilters}
-                      className="text-[11px] font-semibold text-[#4D7C0F] hover:underline cursor-pointer"
-                    >
-                      Effacer
-                    </button>
-                  )}
+            {filteredProducts.length === 0 ? (
+              <div className="bg-[#F8FAFC] rounded-2xl border border-slate-300/60 p-10 text-center space-y-4">
+                <div className="w-14 h-14 rounded-full bg-[#E7EFE0] text-[#4D7C0F] mx-auto flex items-center justify-center">
+                  <Search className="w-6 h-6" />
                 </div>
-
-                <select
-                  value={selectedBrand}
-                  onChange={(e) => setSelectedBrand(e.target.value)}
-                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F]"
-                >
-                  <option value="all">Toutes les marques ({brands.length})</option>
-                  {brands.map((brand) => (
-                    <option key={brand} value={brand}>
-                      {brand}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Direct WhatsApp Box - Soft & Professional */}
-              <div className="bg-[#F8FAFC] rounded-2xl p-5 border border-slate-300/60 shadow-2xs space-y-3">
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8] text-[10px] font-semibold uppercase tracking-wider">
-                  Besoin d&apos;aide ?
-                </span>
-                <h4 className="text-sm font-bold text-slate-900 leading-snug">
-                  Vous cherchez une référence précise ?
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Envoyez-nous la référence ou la photo de votre matériel, nous vous répondons immédiatement.
+                <h3 className="text-base font-bold text-slate-900">
+                  {searchQuery
+                    ? `Référence « ${searchQuery} » disponible sur commande`
+                    : "Aucun équipement trouvé"}
+                </h3>
+                <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                  Notre catalogue physique compte plus de 2 500 références. Demandez le prix et la disponibilité immédiate pour cet équipement par WhatsApp.
                 </p>
-                <a
-                  href={`https://wa.me/${siteConfig.contact.whatsapp}?text=Bonjour%20Robolab,%20je%20cherche%20une%20reference%20specifique`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-semibold rounded-xl transition-colors shadow-2xs"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>WhatsApp : {siteConfig.contact.whatsappDisplay}</span>
-                </a>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <a
+                    href={`https://wa.me/${siteConfig.contact.whatsapp}?text=${encodeURIComponent(
+                      `Bonjour ROBOLAB, je souhaite un devis et la disponibilité pour : ${searchQuery || "un équipement de laboratoire"}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white rounded-full text-xs font-semibold transition-colors shadow-2xs"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Demander le devis sur WhatsApp</span>
+                  </a>
+                  <button
+                    onClick={() => {
+                      resetFilters();
+                      setViewMode("index");
+                    }}
+                    className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Retour à l&apos;Index A–Z
+                  </button>
+                </div>
               </div>
-            </aside>
-
-            {/* Main Products Grid */}
-            <main className="col-span-1 lg:col-span-3 space-y-6">
-              {filteredProducts.length === 0 ? (
-                <div className="bg-[#F8FAFC] rounded-2xl border border-slate-300/60 p-10 text-center space-y-4">
-                  <div className="w-14 h-14 rounded-full bg-[#E7EFE0] text-[#4D7C0F] mx-auto flex items-center justify-center">
-                    <Search className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {searchQuery
-                      ? `Référence « ${searchQuery} » disponible sur commande`
-                      : "Aucun équipement trouvé"}
-                  </h3>
-                  <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                    Notre catalogue physique compte plus de 2 500 références. Demandez le prix et la disponibilité immédiate pour cet équipement par WhatsApp.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                    <a
-                      href={`https://wa.me/${siteConfig.contact.whatsapp}?text=${encodeURIComponent(
-                        `Bonjour ROBOLAB, je souhaite un devis et la disponibilité pour : ${searchQuery || "un équipement de laboratoire"}`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white rounded-full text-xs font-semibold transition-colors shadow-2xs"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>Demander le devis sur WhatsApp</span>
-                    </a>
-                    <button
-                      onClick={() => {
-                        resetFilters();
-                        setViewMode("index");
-                      }}
-                      className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-full text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      Retour à l&apos;Index A–Z
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {filteredProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onOpenDetails={(p) => setSelectedProduct(p)}
-                    />
-                  ))}
-                </div>
-              )}
-            </main>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {filteredProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onOpenDetails={(p) => setSelectedProduct(p)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

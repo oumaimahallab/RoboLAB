@@ -2,101 +2,96 @@ import { Product, Category } from "@/types";
 
 export const CATEGORIES: Category[] = [
   {
-    id: "balances",
-    name: "Balances & Pesage de Précision",
-    slug: "balances",
-    description: "Balances analytiques, de précision, dessiccateurs, industrielles et masses étalons certifiées.",
-    image: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80",
-    iconName: "Scale",
-    itemCount: 42,
-    subcategories: [
-      "Balances Analytiques (0.1 mg)",
-      "Balances de Précision (1 mg / 0.01 g)",
-      "Dessiccateurs d'humidité",
-      "Balances Industrielles & Plateformes",
-      "Masses Étalons & Poids de Contrôle (M1, F1, E2)"
-    ]
-  },
-  {
-    id: "mesure",
-    name: "Instruments & Appareils de Mesure",
-    slug: "mesure",
-    description: "Thermomètres, pH-mètres, conductimètres, réfractomètres, spectrophotomètres et luxmètres.",
-    image: "https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?auto=format&fit=crop&w=800&q=80",
-    iconName: "Gauge",
-    itemCount: 58,
-    subcategories: [
-      "Thermomètres & Enregistreurs de T°",
-      "pH-mètres & Électrodes",
-      "Conductimètres & EC-mètres",
-      "Réfractomètres numériques & optiques",
-      "Spectrophotomètres UV-VIS",
-      "Hygromètres & Manomètres"
-    ]
-  },
-  {
-    id: "appareils",
-    name: "Équipements & Appareils de Laboratoire",
-    slug: "appareils",
-    description: "Agitateurs, centrifugeuses, étuves de séchage, autoclaves, bains-marie et microscopes.",
-    image: "https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=800&q=80",
-    iconName: "Cpu",
-    itemCount: 36,
-    subcategories: [
-      "Agitateurs Magnétiques & Vortex",
-      "Centrifugeuses de paillasse",
-      "Étuves & Fours de laboratoire",
-      "Autoclaves de stérilisation",
-      "Bains-marie & Thermostats",
-      "Microscopes optiques & digitaux"
-    ]
-  },
-  {
-    id: "verrerie",
-    name: "Verrerie & Consommables Scientifiques",
-    slug: "verrerie",
-    description: "Béchers, fioles jaugées, éprouvettes, flacons Duran, micropipettes et embouts stériles.",
-    image: "https://images.unsplash.com/photo-1607613009820-a29f7bb81c04?auto=format&fit=crop&w=800&q=80",
-    iconName: "FlaskConical",
-    itemCount: 95,
-    subcategories: [
-      "Béchers & Erlenmeyers Borosilicaté 3.3",
-      "Fioles jaugées Classe A",
-      "Éprouvettes & Pipettes graduées",
-      "Flacons Duran & Col Large",
-      "Micropipettes & Embouts",
-      "Boîtes de Pétri & Consommables Plastique"
-    ]
-  },
-  {
-    id: "chimie",
-    name: "Produits Chimiques & Réactifs",
-    slug: "chimie",
-    description: "Solvants de haute pureté, acides purs, réactifs d'analyse et milieux de culture microbiologiques.",
-    image: "https://images.unsplash.com/photo-1518152006812-edab29b069ac?auto=format&fit=crop&w=800&q=80",
+    id: "produits-chimiques",
+    name: "Produits chimiques",
+    slug: "produits-chimiques",
+    description: "Solvants de haute pureté, acides purs, réactifs d'analyse, étalons certifiés et milieux de culture microbiologiques.",
+    image: "/images/hero-lab-glassware.jpg",
     iconName: "Atom",
     itemCount: 64,
     subcategories: [
-      "Solvants purs (Méthanol, Éthanol, Acétone HPLC)",
-      "Acides & Bases de laboratoire",
-      "Solutions étalons & tampons pH certifiés",
+      "Solvants purs & grade HPLC",
+      "Acides, bases & sels analytiques",
+      "Solutions tampons & étalons pH certifiés",
       "Milieux de culture déshydratés & prêts à l'emploi",
       "Colorants & Indicateurs colorimétriques"
     ]
   },
   {
-    id: "mobilier",
-    name: "Mobilier Technique & Sécurité",
-    slug: "mobilier",
-    description: "Paillasses modulaires de laboratoire, hottes aspirantes, armoires de sécurité coupe-feu.",
-    image: "https://images.unsplash.com/photo-1581093458791-9f3c3900df4b?auto=format&fit=crop&w=800&q=80",
-    iconName: "ShieldCheck",
-    itemCount: 22,
+    id: "instruments",
+    name: "Instruments",
+    slug: "instruments",
+    description: "Balances, pH-mètres, conductimètres, réfractomètres, spectrophotomètres, microscopes, micropipettes et thermomètres.",
+    image: "/images/hero-lab-instruments.jpg",
+    iconName: "Gauge",
+    itemCount: 112,
     subcategories: [
-      "Armoires de sécurité pour produits inflammables (EN 14470-1)",
-      "Hottes aspirantes & Sorbonnes à flux laminaire",
-      "Paillasses sèches & humides en grès ou résine",
-      "Douches de sécurité & Laveurs d'yeux"
+      "Balances (Humeau, Ohaus, Sartorius)",
+      "pH-mètres, Conductimètres & Multiparamètres",
+      "Microscopes & Micropipettes",
+      "Thermomètres, Enregistreurs & Titrateurs",
+      "Colorimètres, Réfractomètres & Viscosimètres"
+    ]
+  },
+  {
+    id: "mobiliers-laboratoires",
+    name: "Mobiliers laboratoires",
+    slug: "mobiliers-laboratoires",
+    description: "Paillasses modulaires de laboratoire, hottes chimiques à filtration, hottes microbiologiques et postes de sécurité.",
+    image: "/images/hero-clean-lab.jpg",
+    iconName: "Building2",
+    itemCount: 28,
+    subcategories: [
+      "Hottes chimiques à filtration (H06, H09, H12, H15)",
+      "Hottes microbiologiques & Flux laminaire",
+      "Postes de Sécurité Microbiologique (PSM)",
+      "Paillasses sèches & humides sur mesure"
+    ]
+  },
+  {
+    id: "equipements",
+    name: "Équipements",
+    slug: "equipements",
+    description: "Agitateurs, autoclaves, bains-marie, centrifugeuses, étuves, incubateurs, congélateurs, fours, broyeurs et pompes.",
+    image: "/images/hero-lab-modern.jpg",
+    iconName: "Cpu",
+    itemCount: 95,
+    subcategories: [
+      "Agitateurs, Broyeurs & Malaxeurs",
+      "Autoclaves, Étuves, Incubateurs & Fours",
+      "Bains-marie, Bains thermostatés & Chillers",
+      "Centrifugeuses, Congélateurs & Lyophilisateurs",
+      "Extracteurs, Kjeldahl, Laveurs & Pompes"
+    ]
+  },
+  {
+    id: "securites-hygienes",
+    name: "Sécurités & Hygiènes",
+    slug: "securites-hygienes",
+    description: "Armoires de sécurité coupe-feu, ATP-mètres, biocollecteurs d'air, désinsectiseurs et équipements de protection.",
+    image: "/images/hero-lab-pharma.jpg",
+    iconName: "ShieldCheck",
+    itemCount: 34,
+    subcategories: [
+      "Armoires de sécurité (inflammables, corrosifs, multirisques)",
+      "ATP-mètres & Contrôle d'hygiène",
+      "Biocollecteurs & Échantillonneurs d'air",
+      "Désinsectiseurs professionnels"
+    ]
+  },
+  {
+    id: "filtration",
+    name: "Filtration",
+    slug: "filtration",
+    description: "Rampes de filtration, membranes et entonnoirs stériles, systèmes de filtration en verre, osmoseurs et déminéralisateurs.",
+    image: "/images/hero-lab-scientific.jpg",
+    iconName: "Filter",
+    itemCount: 46,
+    subcategories: [
+      "Rampes de filtration Microsart & Systèmes en verre",
+      "Entonnoirs & Membranes Biosart 100 / 250",
+      "Osmoseurs Arium mini",
+      "Déminéralisateurs d'eau de laboratoire"
     ]
   }
 ];
