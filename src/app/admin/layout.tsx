@@ -8,6 +8,7 @@ import { useAdmin } from "@/context/AdminContext";
 import {
   LayoutDashboard,
   Package,
+  Layers,
   Inbox,
   Settings,
   Globe,
@@ -45,6 +46,11 @@ export default function AdminLayout({
       icon: Package
     },
     {
+      name: "Rubriques A–Z",
+      href: "/admin/rubriques",
+      icon: Layers
+    },
+    {
       name: "Demandes & Devis",
       href: "/admin/requests",
       icon: Inbox
@@ -76,18 +82,13 @@ export default function AdminLayout({
       {/* Mobile Top Header */}
       <div className="md:hidden bg-[#E4E9F0] border-b border-slate-300/70 px-4 py-3 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-2.5">
-          <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-[#F8FAFC] border border-slate-300/80 shrink-0">
-            <Image
-              src="/images/robolab-logo.png"
-              alt="ROBOLAB"
-              fill
-              unoptimized
-              className="object-cover"
-            />
-          </div>
-          <span className="font-black text-sm tracking-tight text-slate-900">
-            <span className="text-[#4D7C0F]">ROBO</span>LAB{" "}
-            <span className="text-slate-500 font-semibold text-xs">Admin</span>
+          <img
+            src="/images/robolab-logo-clean.png"
+            alt="ROBOLAB TECHNOLOGY"
+            className="h-8 w-auto object-contain"
+          />
+          <span className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">
+            Admin
           </span>
         </div>
 
@@ -108,25 +109,15 @@ export default function AdminLayout({
       >
         <div className="p-5 space-y-7">
           {/* Logo & Brand */}
-          <Link href="/admin/dashboard" className="flex items-center gap-3">
-            <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-[#F8FAFC] border border-slate-300/80 shrink-0 shadow-2xs">
-              <Image
-                src="/images/robolab-logo.png"
-                alt="ROBOLAB"
-                fill
-                unoptimized
-                className="object-cover"
-              />
-            </div>
-            <div>
-              <div className="flex items-baseline gap-1">
-                <span className="text-lg font-black text-[#4D7C0F]">ROBO</span>
-                <span className="text-lg font-black text-slate-800">LAB</span>
-              </div>
-              <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider -mt-0.5">
-                Espace Administration
-              </p>
-            </div>
+          <Link href="/admin/dashboard" className="block space-y-1.5">
+            <img
+              src="/images/robolab-logo-clean.png"
+              alt="ROBOLAB TECHNOLOGY"
+              className="h-10 w-auto object-contain"
+            />
+            <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+              Espace Administration
+            </p>
           </Link>
 
           {/* Navigation Links */}

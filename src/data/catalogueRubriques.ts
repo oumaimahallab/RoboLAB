@@ -1,3 +1,8 @@
+export interface SubcategoryDetail {
+  image?: string;
+  description?: string;
+}
+
 export interface CatalogueRubrique {
   id: string;
   letter: string;
@@ -7,6 +12,7 @@ export interface CatalogueRubrique {
   image: string;
   description: string;
   subcategories: string[];
+  subcategoryDetails?: Record<string, SubcategoryDetail>;
 }
 
 const IMG = {
@@ -1109,3 +1115,178 @@ export const CATALOGUE_RUBRIQUES: CatalogueRubrique[] = [
     ]
   }
 ];
+
+export type LabSectorId =
+  | "agroalimentaire"
+  | "pharmaceutique"
+  | "eaux-environnement"
+  | "chimie-industrie"
+  | "microbiologie";
+
+export interface LabSector {
+  id: LabSectorId;
+  label: string;
+  shortDesc: string;
+}
+
+export const LAB_SECTORS: LabSector[] = [
+  {
+    id: "agroalimentaire",
+    label: "Agroalimentaire",
+    shortDesc: "Contrôle laitier, humidité, protéines, hygiène"
+  },
+  {
+    id: "pharmaceutique",
+    label: "Pharmaceutique",
+    shortDesc: "Pesée analytique, stabilité ICH, salles propres"
+  },
+  {
+    id: "eaux-environnement",
+    label: "Eaux & Environnement",
+    shortDesc: "pH, conductivité, turbidité, DBO, filtration"
+  },
+  {
+    id: "chimie-industrie",
+    label: "Chimie & Industrie",
+    shortDesc: "Synthèse, titration, sécurité, thermique"
+  },
+  {
+    id: "microbiologie",
+    label: "Microbiologie",
+    shortDesc: "Incubation, stérilisation, microscopie, air"
+  }
+];
+
+const SECTOR_RUBRIQUE_MAP: Record<LabSectorId, string[]> = {
+  agroalimentaire: [
+    "analyseurs-o2-co2",
+    "atp-metres",
+    "aw-metres",
+    "bains-marie",
+    "balances",
+    "broyeurs",
+    "centrifugeuses",
+    "chloruremetre",
+    "cryoscopes",
+    "desinsectiseurs",
+    "dessiccateurs",
+    "diluteurs-gravimetriques",
+    "doseurs-de-proteines",
+    "ensemenceur-spiral",
+    "extracteurs",
+    "fibres",
+    "kjeldahl",
+    "ph-metres",
+    "refractometres",
+    "salinometres",
+    "testeur-d-huile",
+    "texturometre",
+    "thermometres",
+    "volunometre"
+  ],
+  pharmaceutique: [
+    "armoires-de-securite",
+    "armoires-refrigerees",
+    "autoclaves",
+    "balances",
+    "biocollecteurs",
+    "centrifugeuses",
+    "compteurs-de-particules",
+    "congelateurs",
+    "enceintes-climatiques",
+    "etuves-universelles",
+    "hottes-chimiques",
+    "hottes-microbiologiques",
+    "laveurs",
+    "lyophilisateurs",
+    "micropipettes",
+    "osmoseurs",
+    "ph-metres",
+    "polarimetres",
+    "produits-chimiques-reactifs",
+    "refrigerateurs",
+    "spectrophotometres",
+    "thermohygrometre",
+    "thermometres",
+    "titrateurs",
+    "viscosimetres"
+  ],
+  "eaux-environnement": [
+    "chloruremetre",
+    "colorimetres",
+    "conductimetres",
+    "demineralisateur",
+    "distillateurs",
+    "etuves-refrigerees",
+    "floculateurs",
+    "multiparametres-de-paillasse",
+    "multiparametres-portables",
+    "osmoseurs",
+    "oxymetres",
+    "ph-metres",
+    "pompes",
+    "produits-chimiques-reactifs",
+    "rampes-de-filtration",
+    "salinometres",
+    "spectrophotometres",
+    "thermometres",
+    "titrateurs",
+    "turbidimetres"
+  ],
+  "chimie-industrie": [
+    "agitateurs",
+    "armoires-de-securite",
+    "bains-a-ultrasons",
+    "bains-cryothermostates",
+    "bains-thermostates",
+    "balances",
+    "chiller",
+    "densimetres",
+    "distillateurs",
+    "distributeurs",
+    "etuves-universelles",
+    "evaporateurs-rotatifs",
+    "fours-a-moufle",
+    "hottes-chimiques",
+    "plaques-chauffantes",
+    "polarimetres",
+    "pompes",
+    "produits-chimiques-reactifs",
+    "refractometres",
+    "spectrophotometres",
+    "tamiseuses",
+    "titrateurs",
+    "viscosimetres"
+  ],
+  microbiologie: [
+    "agitateurs",
+    "armoires-refrigerees",
+    "atp-metres",
+    "autoclaves",
+    "auxiliaires-de-pipetage",
+    "bains-marie",
+    "becs-bunsen",
+    "biocollecteurs",
+    "centrifugeuses",
+    "compteurs-de-colonies",
+    "congelateurs",
+    "diluteurs-gravimetriques",
+    "ensemenceur-spiral",
+    "etuves-bacteriologiques",
+    "etuves-refrigerees",
+    "hottes-microbiologiques",
+    "incubateurs",
+    "laveurs",
+    "micropipettes",
+    "microscopes",
+    "rampes-de-filtration",
+    "refrigerateurs",
+    "sterilisateurs"
+  ]
+};
+
+export function rubriqueMatchesSector(rubriqueId: string, sector: LabSectorId | "all"): boolean {
+  if (sector === "all") return true;
+  return SECTOR_RUBRIQUE_MAP[sector]?.includes(rubriqueId) ?? false;
+}
+

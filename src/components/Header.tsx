@@ -4,9 +4,10 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
-import { Menu, X, MessageCircle, Search, ChevronDown } from "lucide-react";
+import { Menu, X, MessageCircle, Search, ChevronDown, ShoppingCart } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
 import { useAdmin } from "@/context/AdminContext";
+import { useQuote } from "@/context/QuoteContext";
 import EditableSection from "@/components/cms/EditableSection";
 import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
 import { PRODUCTS } from "@/data/products";
@@ -17,12 +18,23 @@ export default function Header() {
   const pathname = usePathname();
   const { content } = useCms();
   const { refreshTrigger } = useAdmin();
+  const { totalItems, openDrawer } = useQuote();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [catalogueDropdownOpen, setCatalogueDropdownOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
   const [liveProducts, setLiveProducts] = useState<Product[]>(PRODUCTS);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isHomePage = pathname === "/";
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     fetch("/api/products")
@@ -76,37 +88,35 @@ export default function Header() {
     }
   };
 
+  const transparentHeroHeader = isHomePage && !scrolled && !catalogueDropdownOpen && !mobileMenuOpen;
+
   return (
-    <EditableSection sectionId="header" title="En-tête & Coordonnées" className="sticky top-0 z-40">
-      {/* Header H1 — Suisse Minimaliste • Aluminium Satiné & Vert Sauge */}
-      <header className="w-full bg-[#E4E9F0]/95 backdrop-blur-md border-b border-slate-300/70">
+    <EditableSection
+      sectionId="header"
+      title="En-tête & Coordonnées"
+      className={isHomePage ? "fixed top-0 left-0 right-0 z-40" : "sticky top-0 z-40"}
+    >
+      {/* Header — Transparent over Hero on Home, Crisp White/Mineral on Scroll & Inner Pages */}
+      <header
+        className={`w-full transition-all duration-300 ${
+          transparentHeroHeader
+            ? "bg-transparent border-b border-transparent"
+            : "bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs"
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="flex items-center justify-between h-20 gap-6">
-            {/* Left: Clean Brand Logo */}
-            <Link href="/" className="flex items-center gap-3 shrink-0 group">
-              <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-[#F8FAFC] border border-slate-300/80 shrink-0 shadow-2xs">
-                <Image
-                  src="/images/robolab-logo.png"
-                  alt="ROBOLAB TECHNOLOGY"
-                  fill
-                  unoptimized
-                  className="object-cover"
-                  priority
-                />
-              </div>
-              <div>
-                <div className="flex items-baseline tracking-tight leading-none">
-                  <span className="text-xl font-black text-[#4D7C0F]">ROBO</span>
-                  <span className="text-xl font-black text-slate-800">LAB</span>
-                </div>
-                <p className="text-[9px] font-bold tracking-[0.22em] text-slate-500 uppercase mt-0.5">
-                  TECHNOLOGY
-                </p>
-              </div>
+            {/* Left: Official Clean ROBOLAB TECHNOLOGY Logo */}
+            <Link href="/" className="flex items-center shrink-0 group py-1">
+              <img
+                src="/images/robolab-logo-clean.png"
+                alt="ROBOLAB TECHNOLOGY"
+                className="h-12 sm:h-[52px] w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+              />
             </Link>
 
             {/* Center: Minimal Text Navigation with A–Z Mega-Menu on Catalogue */}
-            <nav className="hidden lg:flex items-center gap-8">
+            <nav className="hidden lg:flex items-center gap-9">
               {navLinks.map((link) => {
                 const isActive =
                   link.href === "/"
@@ -123,20 +133,20 @@ export default function Header() {
                     >
                       <Link
                         href={link.href}
-                        className={`relative py-2 text-[13px] tracking-wide transition-colors inline-flex items-center gap-1 ${
+                        className={`relative py-2 text-[14px] tracking-wide transition-colors inline-flex items-center gap-1 ${
                           isActive || catalogueDropdownOpen
-                            ? "text-slate-900 font-bold"
-                            : "text-slate-600 hover:text-slate-900 font-medium"
+                            ? "text-[#2E8B22] font-semibold"
+                            : "text-[#0B1B32] hover:text-[#2E8B22] font-medium"
                         }`}
                       >
                         <span>{link.name}</span>
                         <ChevronDown
                           className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                            catalogueDropdownOpen ? "rotate-180 text-[#4D7C0F]" : "text-slate-400"
+                            catalogueDropdownOpen ? "rotate-180 text-[#2E8B22]" : "text-slate-400"
                           }`}
                         />
                         {(isActive || catalogueDropdownOpen) && (
-                          <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#4D7C0F]" />
+                          <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#2E8B22]" />
                         )}
                       </Link>
                     </div>
@@ -147,23 +157,23 @@ export default function Header() {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`relative py-2 text-[13px] tracking-wide transition-colors ${
+                    className={`relative py-2 text-[14px] tracking-wide transition-colors ${
                       isActive
-                        ? "text-slate-900 font-bold"
-                        : "text-slate-600 hover:text-slate-900 font-medium"
+                        ? "text-[#2E8B22] font-semibold"
+                        : "text-[#0B1B32] hover:text-[#2E8B22] font-medium"
                     }`}
                   >
                     <span>{link.name}</span>
                     {isActive && (
-                      <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#4D7C0F]" />
+                      <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#2E8B22]" />
                     )}
                   </Link>
                 );
               })}
             </nav>
 
-            {/* Right: Discreet Search Toggle + Single Refined Action Button */}
-            <div className="flex items-center gap-3 shrink-0">
+            {/* Right: Clean Search | Quote Cart (Exact Mockup Shape) */}
+            <div className="flex items-center gap-2 shrink-0">
               {/* Expandable Search on Desktop */}
               <div className="hidden md:flex items-center">
                 {searchOpen ? (
@@ -174,7 +184,7 @@ export default function Header() {
                       placeholder="Rechercher réf, produit..."
                       value={headerSearch}
                       onChange={(e) => setHeaderSearch(e.target.value)}
-                      className="w-56 pl-9 pr-8 py-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] text-slate-800 placeholder-slate-400 transition-all"
+                      className="w-56 pl-9 pr-8 py-2 text-xs bg-white border border-slate-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#65AE18]/30 focus:border-[#65AE18] text-slate-800 placeholder-slate-400 transition-all shadow-xs"
                     />
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3" />
                     <button
@@ -190,30 +200,37 @@ export default function Header() {
                   <button
                     type="button"
                     onClick={() => setSearchOpen(true)}
-                    className="p-2.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 transition-colors cursor-pointer"
+                    className="p-2.5 rounded-full text-[#0B1B32] hover:text-[#5C9E14] hover:bg-white/60 transition-colors cursor-pointer"
                     aria-label="Rechercher un produit"
                     title="Rechercher un produit"
                   >
-                    <Search className="w-4 h-4" />
+                    <Search className="w-[19px] h-[19px]" strokeWidth={1.75} />
                   </button>
                 )}
               </div>
 
-              {/* Single Refined WhatsApp / Contact Button */}
-              <a
-                href={`https://wa.me/${headerData.whatsappNumber || "212679706224"}?text=Bonjour%20Robolab,%20je%20souhaite%20un%20devis`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+              {/* Vertical Divider + Quote Cart Icon (Matching Luminous Mockup) */}
+              <span className="hidden md:inline-block h-5 w-px bg-slate-400/50 mx-1" />
+
+              <button
+                type="button"
+                onClick={openDrawer}
+                className="relative p-2.5 rounded-full text-[#0B1B32] hover:text-[#5C9E14] hover:bg-white/60 transition-colors cursor-pointer"
+                aria-label="Panier de devis"
+                title="Ouvrir mon panier de devis"
               >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
-              </a>
+                <ShoppingCart className="w-[19px] h-[19px]" strokeWidth={1.75} />
+                {totalItems > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#2E8B22] text-white text-[10px] font-black flex items-center justify-center shadow-2xs">
+                    {totalItems}
+                  </span>
+                )}
+              </button>
 
               {/* Mobile menu toggle */}
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="lg:hidden p-2 text-slate-700 hover:bg-slate-300/40 rounded-lg cursor-pointer"
+                className="lg:hidden p-2 text-[#0B1B32] hover:bg-white/60 rounded-lg cursor-pointer"
                 aria-label="Menu"
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

@@ -10,7 +10,9 @@ import {
   MapPin,
   Trash2,
   Search,
-  RefreshCw
+  RefreshCw,
+  Paperclip,
+  Download
 } from "lucide-react";
 
 export default function AdminRequestsPage() {
@@ -306,6 +308,33 @@ export default function AdminRequestsPage() {
                 </div>
               )}
 
+              {/* Attached Cahier des Charges / Excel / PDF */}
+              {selectedItem.attachmentUrl && (
+                <div className="space-y-1.5">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Pièce jointe (Cahier des charges / Liste)
+                  </h4>
+                  <a
+                    href={selectedItem.attachmentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#E7EFE0] hover:bg-[#d8e8c8] border border-[#C8DAB8] text-[#3F6212] transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Paperclip className="w-4 h-4 shrink-0" />
+                      <span className="text-xs font-bold truncate">
+                        {selectedItem.attachmentName || "Télécharger le document joint"}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold shrink-0">
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Télécharger</span>
+                    </span>
+                  </a>
+                </div>
+              )}
+
               {/* Requested Items (if Quote) */}
               {selectedItem.items && selectedItem.items.length > 0 && (
                 <div className="space-y-2">
@@ -316,8 +345,12 @@ export default function AdminRequestsPage() {
                     {selectedItem.items.map((prod: any, i: number) => (
                       <div key={i} className="px-4 py-3 flex items-center justify-between text-xs">
                         <div>
-                          <p className="font-semibold text-slate-900">{prod.name}</p>
-                          <p className="text-[11px] font-mono text-slate-500">{prod.reference}</p>
+                          <p className="font-semibold text-slate-900">
+                            {prod.name || prod.product?.name || "Équipement"}
+                          </p>
+                          <p className="text-[11px] font-mono text-slate-500">
+                            {prod.reference || prod.product?.reference || "—"}
+                          </p>
                         </div>
                         <span className="px-2.5 py-1 rounded-full bg-[#E7EFE0] text-[#3F6212] font-bold text-[11px]">
                           Qté : {prod.quantity || 1}

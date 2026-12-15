@@ -5,7 +5,7 @@ import { Product, QuoteItem } from "@/types";
 
 interface QuoteContextType {
   items: QuoteItem[];
-  addToQuote: (product: Product, quantity?: number, selectedVariant?: string) => void;
+  addToQuote: (product: Product, quantity?: number, selectedVariant?: string, openDrawerOnAdd?: boolean) => void;
   removeFromQuote: (productId: string, variant?: string) => void;
   updateQuantity: (productId: string, quantity: number, variant?: string) => void;
   clearQuote: () => void;
@@ -47,7 +47,12 @@ export const QuoteProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [items, isInitialized]);
 
-  const addToQuote = (product: Product, quantity = 1, selectedVariant?: string) => {
+  const addToQuote = (
+    product: Product,
+    quantity = 1,
+    selectedVariant?: string,
+    openDrawerOnAdd = true
+  ) => {
     setItems((prev) => {
       const existingIndex = prev.findIndex(
         (item) => item.product.id === product.id && item.selectedVariant === selectedVariant
@@ -62,7 +67,9 @@ export const QuoteProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return [...prev, { product, quantity, selectedVariant }];
     });
-    setIsDrawerOpen(true);
+    if (openDrawerOnAdd) {
+      setIsDrawerOpen(true);
+    }
   };
 
   const removeFromQuote = (productId: string, variant?: string) => {

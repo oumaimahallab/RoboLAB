@@ -7,12 +7,11 @@ import {
   Wrench,
   Clock
 } from "lucide-react";
-import BrandMarquee from "@/components/BrandMarquee";
 
 export const metadata = {
   title: "À Propos de ROBOLAB | Partenaire en Solutions et Équipements de Laboratoire au Maroc",
   description:
-    "Découvrez ROBOLAB Maroc : notre mission, notre plateforme logistique dédiée, nos partenariats constructeurs mondiaux et nos agences à Casablanca, Agadir et Tanger.",
+    "Découvrez ROBOLAB TECHNOLOGY Maroc : notre mission, notre plateforme logistique dédiée, nos partenariats constructeurs mondiaux et notre siège à Casablanca.",
 };
 
 export default function AProposPage() {
@@ -167,7 +166,6 @@ export default function AProposPage() {
       {/* ========================================================= */}
       {/* 3. BANDEAU DES MARQUES PARTENAIRES (BRAND MARQUEE)        */}
       {/* ========================================================= */}
-      <BrandMarquee />
     </div>
   );
 }

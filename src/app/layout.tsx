@@ -6,18 +6,23 @@ import { CmsProvider } from "@/context/CmsContext";
 import PublicSiteWrapper from "@/components/PublicSiteWrapper";
 
 export const metadata: Metadata = {
-  title: "ROBOLAB Maroc | Équipements de Laboratoire, Métrologie & Solutions Scientifiques",
+  title: "ROBOLAB TECHNOLOGY | Équipements de Laboratoire, Métrologie & Solutions Scientifiques au Maroc",
   description:
-    "Leader au Maroc dans l'importation et la distribution d'équipements de laboratoire, balances de précision, instruments de mesure, verrerie scientifique, produits chimiques et aménagement clé en main.",
+    "Votre partenaire au Maroc en équipements de laboratoire, balances de précision, instruments de mesure, filtration, produits chimiques et aménagement de laboratoires.",
+  icons: {
+    icon: "/images/robolab-logo-clean.png",
+    shortcut: "/images/robolab-logo-clean.png",
+    apple: "/images/robolab-logo-clean.png",
+  },
   keywords: [
     "matériel de laboratoire maroc",
     "équipements scientifiques casablanca",
-    "balances analytiques agadir",
-    "verrerie de laboratoire maroc",
-    "réactifs chimiques maroc",
+    "balances analytiques maroc",
+    "instruments de mesure laboratoire",
+    "produits chimiques réactifs maroc",
     "étalonnage métrologique",
-    "hotte aspirante laboratoire",
-    "robolab maroc"
+    "hotte chimique laboratoire",
+    "robolab technology maroc"
   ],
 };
 

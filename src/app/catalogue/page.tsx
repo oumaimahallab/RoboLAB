@@ -6,16 +6,19 @@ import {
   Search,
   MessageCircle,
   Plus,
-  ArrowLeft
+  ArrowLeft,
+  FileCheck
 } from "lucide-react";
 import { CATEGORIES, PRODUCTS } from "@/data/products";
 import ProductCard from "@/components/ProductCard";
 import ProductModal from "@/components/ProductModal";
 import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
-import { CatalogueRubrique } from "@/data/catalogueRubriques";
+import CatalogueSmartSearch from "@/components/CatalogueSmartSearch";
+import { CATALOGUE_RUBRIQUES, CatalogueRubrique } from "@/data/catalogueRubriques";
 import { Product, Category } from "@/types";
 import { siteConfig } from "@/config/site";
 import { useAdmin } from "@/context/AdminContext";
+import { useQuote } from "@/context/QuoteContext";
 
 function CatalogueContent() {
   const searchParams = useSearchParams();
@@ -26,6 +29,8 @@ function CatalogueContent() {
 
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [selectedRubriqueId, setSelectedRubriqueId] = useState<string | null>(initialRubrique);
+  const [expandRubriqueSubs, setExpandRubriqueSubs] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"index" | "cards">(
     initialRubrique || initialViewParam === "index"
       ? "index"
@@ -36,9 +41,11 @@ function CatalogueContent() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [productsList, setProductsList] = useState<Product[]>(PRODUCTS);
   const [categoriesList, setCategoriesList] = useState<Category[]>(CATEGORIES);
+  const [rubriquesList, setRubriquesList] = useState<CatalogueRubrique[]>(CATALOGUE_RUBRIQUES);
   const { refreshTrigger, isAdmin, editMode, setEditingProduct } = useAdmin();
+  const { totalItems, openDrawer } = useQuote();
 
-  // Load dynamic products from live store
+  // Load dynamic products & rubriques from live store
   useEffect(() => {
     fetch("/api/products")
       .then((res) => res.json())
@@ -49,6 +56,15 @@ function CatalogueContent() {
         }
       })
       .catch((err) => console.error("Erreur chargement catalogue:", err));
+
+    fetch("/api/rubriques")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.rubriques) && data.rubriques.length > 0) {
+          setRubriquesList(data.rubriques);
+        }
+      })
+      .catch((err) => console.error("Erreur chargement rubriques:", err));
   }, [refreshTrigger]);
 
   // Sync state if URL search params change
@@ -60,6 +76,10 @@ function CatalogueContent() {
 
     if (rub || v === "index") {
       if (cat) setSelectedCategory(cat);
+      if (rub) {
+        setSelectedRubriqueId(rub);
+        setExpandRubriqueSubs(false);
+      }
       setViewMode("index");
     } else if (q) {
       if (cat) setSelectedCategory(cat);
@@ -155,25 +175,45 @@ function CatalogueContent() {
                 </button>
               )}
 
-              {/* Quick search input */}
-              <div className="w-full sm:w-72 relative">
-                <input
-                  type="text"
-                  placeholder="Rechercher équipement, réf..."
-                  value={searchQuery}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSearchQuery(val);
-                    if (val.trim()) {
-                      setViewMode("cards");
-                    } else {
-                      setViewMode("index");
-                    }
-                  }}
-                  className="w-full pl-9 pr-4 py-2.5 text-xs bg-white border border-slate-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F]"
-                />
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              </div>
+              {/* Smart Search with Instant Suggestions */}
+              <CatalogueSmartSearch
+                products={productsList}
+                rubriques={rubriquesList}
+                value={searchQuery}
+                onChange={(val) => {
+                  setSearchQuery(val);
+                  if (!val.trim() && viewMode === "cards") {
+                    setViewMode("index");
+                  }
+                }}
+                onSelectRubrique={(rubrique, autoExpand) => {
+                  setSelectedCategory("all");
+                  setSelectedRubriqueId(rubrique.id);
+                  setExpandRubriqueSubs(Boolean(autoExpand));
+                  setViewMode("index");
+                }}
+                onSelectProduct={(product) => setSelectedProduct(product)}
+                onSubmitSearch={(q) => {
+                  setSearchQuery(q);
+                  setViewMode("cards");
+                }}
+              />
+
+              {/* Multi-Equipment Quote Cart Button */}
+              <button
+                type="button"
+                onClick={openDrawer}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
+                title="Voir ma sélection de devis"
+              >
+                <FileCheck className="w-4 h-4" />
+                <span>Mon Devis</span>
+                {totalItems > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-white text-[#3F6212] text-[11px] font-black">
+                    {totalItems}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
@@ -209,12 +249,14 @@ function CatalogueContent() {
           </div>
         </div>
 
-        {/* VIEW 1: A–Z ALPHABETICAL DIRECTORY WITH GENERAL PREVIEW & "VOIR PLUS" */}
+        {/* VIEW 1: VISUAL GALLERY & A–Z ALPHABETICAL DIRECTORY */}
         {viewMode === "index" ? (
           <CatalogueAlphabetIndex
             products={productsList}
+            rubriques={rubriquesList}
             selectedFamily={selectedCategory}
-            initialRubriqueId={initialRubrique}
+            initialRubriqueId={selectedRubriqueId}
+            initialExpandSubcategories={expandRubriqueSubs}
             onSelectSubcategory={handleSelectSubcategory}
           />
         ) : (

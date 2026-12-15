@@ -59,6 +59,8 @@ export async function POST(req: NextRequest) {
       notes,
       items,
       quoteReference,
+      attachmentUrl,
+      attachmentName,
     } = body;
 
     const ref = quoteReference || `RB-DEV-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -75,6 +77,8 @@ export async function POST(req: NextRequest) {
       sector: sector || "Général",
       notes: notes || "",
       items: items || [],
+      attachmentUrl: attachmentUrl || "",
+      attachmentName: attachmentName || "",
       totalItems: (items || []).reduce((acc: number, it: any) => acc + (it.quantity || 1), 0),
       status: "Nouveau",
       createdAt,
@@ -108,7 +112,12 @@ export async function POST(req: NextRequest) {
         Email_Client: email,
         Ville_Livraison: city,
         Secteur_Activite: sector,
-        Materiel_et_Quantites: itemsFormattedText || "Demande de catalogue général",
+        Materiel_et_Quantites: itemsFormattedText || "Demande via cahier des charges / catalogue général",
+        ...(attachmentName
+          ? {
+              Piece_Jointe_Cahier_des_Charges: `${attachmentName} (téléchargeable depuis votre Admin > Demandes & Devis)`,
+            }
+          : {}),
         Commentaires_Delais: notes || "Aucun commentaire spécifique",
         Date_Reception: new Date().toLocaleString("fr-FR", { timeZone: "Africa/Casablanca" }),
       };
@@ -118,8 +127,8 @@ export async function POST(req: NextRequest) {
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
-          "Referer": "https://robolab.ma",
-          "Origin": "https://robolab.ma",
+          "Referer": "https://robolab-tech.com",
+          "Origin": "https://robolab-tech.com",
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         },
         body: JSON.stringify(payload),

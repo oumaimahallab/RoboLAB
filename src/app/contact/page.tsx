@@ -243,7 +243,7 @@ export default function ContactPage() {
                       required
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      placeholder="Dr. Mohamed Benali"
+                      placeholder="Votre nom et prénom"
                       className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
                     />
                   </div>
@@ -257,7 +257,7 @@ export default function ContactPage() {
                       required
                       value={formData.company}
                       onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                      placeholder="Laboratoire XYZ, Clinique, Usine..."
+                      placeholder="Nom de votre établissement"
                       className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
                     />
                   </div>

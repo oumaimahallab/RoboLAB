@@ -30,26 +30,13 @@ export default function Footer() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
             {/* Column 1: Brand & ISO Badge (5 cols) */}
             <div className="md:col-span-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-slate-300/80 bg-[#F8FAFC] shrink-0">
-                  <Image
-                    src="/images/robolab-logo.png"
-                    alt="ROBOLAB TECHNOLOGY"
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-baseline tracking-tight">
-                    <span className="text-lg font-black text-[#4D7C0F]">ROBO</span>
-                    <span className="text-lg font-black text-slate-800">LAB</span>
-                  </div>
-                  <p className="text-[9px] font-bold tracking-[0.2em] text-slate-500 uppercase -mt-0.5">
-                    TECHNOLOGY
-                  </p>
-                </div>
-              </div>
+              <Link href="/" className="inline-block">
+                <img
+                  src="/images/robolab-logo-clean.png"
+                  alt="ROBOLAB TECHNOLOGY"
+                  className="h-11 w-auto object-contain"
+                />
+              </Link>
 
               <p className="text-xs text-slate-600 leading-relaxed max-w-sm">
                 {footerData.aboutText}

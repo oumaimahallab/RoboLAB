@@ -282,7 +282,7 @@ export default function DevisPage() {
                         required
                         value={formData.fullName}
                         onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                        placeholder="Dr. Karim Tazi"
+                        placeholder="Votre nom et prénom"
                         className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
                       />
                     </div>
@@ -296,7 +296,7 @@ export default function DevisPage() {
                         required
                         value={formData.company}
                         onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                        placeholder="Société / Usine / Clinique"
+                        placeholder="Nom de votre établissement"
                         className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
                       />
                     </div>

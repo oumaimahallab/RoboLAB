@@ -16,7 +16,11 @@ import {
   Mail,
   MapPin,
   CheckCircle,
-  ArrowRight
+  ArrowRight,
+  Printer,
+  Paperclip,
+  Loader2,
+  FileSpreadsheet
 } from "lucide-react";
 import { useQuote } from "@/context/QuoteContext";
 import { siteConfig } from "@/config/site";
@@ -24,8 +28,16 @@ import { siteConfig } from "@/config/site";
 const LAB_FALLBACK = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' fill='%23f1f5f9'><rect width='100' height='100' fill='%23f1f5f9'/><path d='M45 20h10v15l15 25v20H30V60l15-25V20z' fill='%230284c7' opacity='0.7'/></svg>";
 
 export default function QuoteDrawer() {
-  const { items, isDrawerOpen, closeDrawer, updateQuantity, removeFromQuote, clearQuote } =
-    useQuote();
+  const {
+    items,
+    totalItems,
+    isDrawerOpen,
+    openDrawer,
+    closeDrawer,
+    updateQuantity,
+    removeFromQuote,
+    clearQuote
+  } = useQuote();
 
   const [step, setStep] = useState<"cart" | "form" | "success">("cart");
   const [formData, setFormData] = useState({
@@ -38,8 +50,232 @@ export default function QuoteDrawer() {
     notes: "",
   });
   const [quoteReference, setQuoteReference] = useState("");
+  const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [attachmentName, setAttachmentName] = useState("");
+  const [uploadingFile, setUploadingFile] = useState(false);
 
-  if (!isDrawerOpen) return null;
+  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingFile(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/devis/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (data.success && data.url) {
+        setAttachmentUrl(data.url);
+        setAttachmentName(data.fileName || file.name);
+      } else {
+        alert(data.error || "Impossible de joindre ce fichier.");
+      }
+    } catch {
+      alert("Erreur réseau lors de l'envoi du fichier.");
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handlePrintPdfSummary = () => {
+    const win = window.open("", "_blank", "width=900,height=1050");
+    if (!win) return;
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, "0");
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const yyyy = now.getFullYear();
+    const formattedDate = `${dd} / ${mm} / ${yyyy}`;
+    const devisNum = quoteReference || `RB-${yyyy}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const clientAttention = formData.company
+      ? `${formData.company}${formData.fullName ? ` — ${formData.fullName}` : ""}`
+      : formData.fullName || "Service achat";
+
+    const rowsHtml = items
+      .map(
+        (it, idx) => `
+        <tr>
+          <td class="c-center c-bold">${idx + 1}</td>
+          <td class="c-center c-mono">${it.product.reference || ""}</td>
+          <td class="c-left"><strong>${it.product.name}</strong>${it.selectedVariant ? `<div class="variant">Option : ${it.selectedVariant}</div>` : ""}</td>
+          <td class="c-center">Unité</td>
+          <td class="c-center c-bold">${it.quantity}</td>
+          <td class="c-right">Sur devis</td>
+          <td class="c-right">0,00</td>
+          <td class="c-center c-bold">DISPO</td>
+        </tr>`
+      )
+      .join("");
+
+    // Keep table tall & structured like official A4 ROBOLAB Devis even with 1-2 items
+    const fillerCount = Math.max(0, 6 - items.length);
+    const fillerHtml = Array.from({ length: fillerCount })
+      .map(
+        () => `
+        <tr class="filler-row">
+          <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>`
+      )
+      .join("");
+
+    win.document.write(`<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>DEVIS N° ${devisNum} — ROBOLAB TECHNOLOGY</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body { margin: 0; padding: 0; background: #fff; font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #111827; }
+    .page { width: 210mm; min-height: 297mm; margin: 0 auto; position: relative; display: flex; flex-direction: column; justify-content: space-between; background: #fff; overflow: hidden; }
+    .top-header { position: relative; padding: 14px 28px 0 28px; height: 92px; }
+    .logo { height: 54px; width: auto; object-fit: contain; position: relative; z-index: 2; }
+    .top-wave { position: absolute; top: 0; left: 0; width: 100%; height: 96px; z-index: 1; pointer-events: none; }
+    .content { flex: 1; padding: 8px 28px 16px 28px; }
+    .devis-title { font-size: 15px; font-weight: 800; color: #65AE18; margin: 4px 0 4px 0; letter-spacing: 0.02em; }
+    .ice-self { font-size: 11px; font-weight: 700; color: #111827; margin-bottom: 8px; }
+    .info-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 6px; }
+    .client-boxes { width: 48%; }
+    .box { border: 1.5px solid #111827; padding: 5px 8px; font-size: 11px; font-weight: 700; line-height: 1.55; margin-bottom: 5px; background: #fff; }
+    .date-right { font-size: 11.5px; font-weight: 700; text-align: right; padding-bottom: 6px; }
+    table.devis-table { width: 100%; border-collapse: collapse; border: 1.5px solid #111827; font-size: 11px; }
+    table.devis-table thead th { background: #DCEAD3; color: #111827; font-weight: 700; text-align: center; padding: 6px 5px; border: 1px solid #111827; line-height: 1.25; }
+    table.devis-table tbody td { border-left: 1px solid #111827; border-right: 1px solid #111827; border-bottom: 1px solid #e5e7eb; padding: 8px 6px; vertical-align: top; }
+    table.devis-table tbody tr.filler-row td { border-bottom: none; height: 26px; }
+    table.devis-table tbody tr:last-child td { border-bottom: 1.5px solid #111827; }
+    .c-center { text-align: center; }
+    .c-right { text-align: right; }
+    .c-left { text-align: left; }
+    .c-bold { font-weight: 700; }
+    .c-mono { font-family: Consolas, monospace; font-size: 10px; }
+    .variant { font-size: 10px; color: #4d7c0f; font-weight: 600; margin-top: 2px; }
+    .totals-wrap { display: flex; justify-content: flex-end; margin-top: 6px; }
+    .totals { width: 46%; font-size: 11.5px; border-collapse: collapse; }
+    .totals td { padding: 4px 8px; }
+    .totals .lbl { text-align: right; font-weight: 700; }
+    .totals .val { text-align: right; font-weight: 700; width: 105px; }
+    .totals .tva td { color: #4D7C0F; }
+    .totals .ttc td { border-top: 1.5px solid #111827; padding-top: 6px; font-size: 12px; font-weight: 800; }
+    .conditions { margin-top: 16px; font-size: 11px; line-height: 1.6; color: #1f2937; }
+    .conditions-title { color: #58A012; font-style: italic; font-weight: 700; text-decoration: underline; margin-bottom: 8px; }
+    .conditions-body { padding-left: 48px; }
+    .conditions-body p { margin: 4px 0; }
+    .bottom-footer { position: relative; padding-top: 26px; padding-bottom: 14px; text-align: center; }
+    .bottom-wave { width: 100%; height: 34px; display: block; margin-bottom: 4px; }
+    .legal { font-size: 10px; font-weight: 700; color: #111827; line-height: 1.5; padding: 0 24px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div>
+      <!-- Top Brand Header & Signature Green/Dark Swoosh -->
+      <div class="top-header">
+        <img src="${window.location.origin}/images/robolab-logo-clean.png" alt="ROBOLAB TECHNOLOGY" class="logo" />
+        <svg class="top-wave" viewBox="0 0 800 96" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M 12 92 Q 260 66 470 22 Q 610 -2 800 4 L 800 18 Q 610 12 470 36 Q 260 76 12 92 Z" fill="#65AE18" />
+          <path d="M 12 92 Q 260 72 475 28 Q 615 4 800 12 L 800 21 Q 615 14 475 38 Q 260 79 12 92 Z" fill="#111827" />
+        </svg>
+      </div>
+
+      <!-- Main Devis Body -->
+      <div class="content">
+        <div class="devis-title">DEVIS N° : ${devisNum}</div>
+        <div class="ice-self">N° ICE : 002114476000050</div>
+
+        <div class="info-row">
+          <div class="client-boxes">
+            <div class="box">
+              <div>ICE Client : </div>
+              <div>A l'attention de : ${clientAttention}</div>
+            </div>
+            <div class="box">Mode de règlement : Virement</div>
+          </div>
+          <div class="date-right">Casablanca, le ${formattedDate}</div>
+        </div>
+
+        <table class="devis-table">
+          <thead>
+            <tr>
+              <th style="width:36px;">Art</th>
+              <th style="width:92px;">code</th>
+              <th>Désignation</th>
+              <th style="width:46px;">Emb</th>
+              <th style="width:42px;">Qté</th>
+              <th style="width:82px;">Prix U HT en DH</th>
+              <th style="width:82px;">Prix T HT en DH</th>
+              <th style="width:68px;">Délai</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+            ${fillerHtml}
+          </tbody>
+        </table>
+
+        <div class="totals-wrap">
+          <table class="totals">
+            <tr>
+              <td class="lbl">Montant total HT (Dh)</td>
+              <td class="val">0,00</td>
+            </tr>
+            <tr class="tva">
+              <td class="lbl">T.V.A 20%</td>
+              <td class="val">0,00</td>
+            </tr>
+            <tr class="ttc">
+              <td class="lbl">Montant total TTC (Dh)</td>
+              <td class="val">0,00</td>
+            </tr>
+          </table>
+        </div>
+
+        <div class="conditions">
+          <div class="conditions-title">*Conditions commerciales</div>
+          <div class="conditions-body">
+            <p><strong>Validité de l'offre :</strong> 1 mois</p>
+            <p><strong>Modalités de Paiement :</strong> Virement</p>
+            <p style="margin-top:10px;">Nous vous souhaitons bonne réception, et restons à votre entière disposition pour tout renseignement complémentaire.</p>
+            <p>Nous vous prions de croire, Monsieur, à l'expression de nos meilleures salutations.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Signature Wave & Official Legal Footer -->
+    <div class="bottom-footer">
+      <svg class="bottom-wave" viewBox="0 0 800 38" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M 16 32 Q 510 -4 784 34 Q 510 10 16 32 Z" fill="#111827" />
+        <path d="M 16 34 Q 515 4 784 36 Q 515 16 16 34 Z" fill="#65AE18" />
+      </svg>
+      <div class="legal">
+        <div>Siège Social : 86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5 - Casablanca 20390</div>
+        <div>IF: 26080999 / CNSS: 2311997 / ICE: 002114476000050 / RC: 408881 / TP: 34700511</div>
+        <div>Email: ${siteConfig.contact.email} / RIB (Banque Populaire): 190 780 2121112715490002 97 / Tél: ${siteConfig.contact.phoneDisplay}</div>
+      </div>
+    </div>
+  </div>
+
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 350); };</script>
+</body>
+</html>`);
+    win.document.close();
+  };
+
+  if (!isDrawerOpen) {
+    if (totalItems === 0) return null;
+    return (
+      <button
+        type="button"
+        onClick={openDrawer}
+        className="fixed bottom-6 left-6 z-40 inline-flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-lg shadow-slate-900/20 border border-white/20 transition-all hover:scale-[1.02] cursor-pointer"
+        aria-label="Ouvrir le panier de devis"
+      >
+        <FileCheck className="w-4 h-4 shrink-0" />
+        <span>Mon Devis</span>
+        <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-white text-[#3F6212] text-[11px] font-black">
+          {totalItems}
+        </span>
+      </button>
+    );
+  }
 
   // Generate WhatsApp message
   const generateWhatsAppUrl = () => {
@@ -79,6 +315,8 @@ export default function QuoteDrawer() {
           notes: formData.notes,
           items: items,
           quoteReference: ref,
+          attachmentUrl,
+          attachmentName,
         }),
       });
     } catch (err) {
@@ -90,6 +328,8 @@ export default function QuoteDrawer() {
 
   const handleReset = () => {
     clearQuote();
+    setAttachmentUrl("");
+    setAttachmentName("");
     setStep("cart");
     closeDrawer();
   };
@@ -99,18 +339,20 @@ export default function QuoteDrawer() {
       <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
         <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
           {/* Header */}
-          <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
-            <div className="flex items-center gap-2">
-              <FileCheck className="w-5 h-5 text-lime-400" />
-              <h2 className="text-base font-bold">
-                {step === "cart" && `Panier de Devis (${items.length})`}
+          <div className="px-6 py-4 bg-[#E4E9F0] text-slate-900 flex items-center justify-between border-b border-slate-300/70">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-[#E7EFE0] border border-[#C8DAB8]">
+                <FileCheck className="w-4 h-4 text-[#4D7C0F]" />
+              </div>
+              <h2 className="text-sm font-black tracking-tight">
+                {step === "cart" && `Panier de Devis (${totalItems})`}
                 {step === "form" && "Coordonnées de l'Entreprise"}
                 {step === "success" && "Demande Enregistrée"}
               </h2>
             </div>
             <button
               onClick={closeDrawer}
-              className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors"
+              className="text-slate-500 hover:text-slate-900 hover:bg-white/70 p-1.5 rounded-lg transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -129,12 +371,22 @@ export default function QuoteDrawer() {
                     <p className="text-xs text-slate-500 max-w-xs mt-1 mb-6">
                       Parcourez notre catalogue et cliquez sur &quot;Ajouter au devis&quot; pour composer votre liste d&apos;équipements.
                     </p>
-                    <button
-                      onClick={closeDrawer}
-                      className="px-5 py-2.5 bg-sky-600 text-white text-xs font-bold rounded-xl shadow-md hover:bg-sky-500 transition-colors"
-                    >
-                      Explorer le catalogue
-                    </button>
+                    <div className="flex flex-col gap-2.5 w-full max-w-xs">
+                      <button
+                        onClick={closeDrawer}
+                        className="px-5 py-2.5 bg-[#4D7C0F] text-white text-xs font-bold rounded-full shadow-xs hover:bg-[#3F6212] transition-colors cursor-pointer"
+                      >
+                        Explorer le catalogue
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStep("form")}
+                        className="px-5 py-2.5 bg-[#E7EFE0] hover:bg-[#d8e8c8] text-[#3F6212] text-xs font-bold rounded-full transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Paperclip className="w-3.5 h-3.5" />
+                        <span>Déposer un cahier des charges (PDF/Excel)</span>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -243,8 +495,8 @@ export default function QuoteDrawer() {
                       required
                       value={formData.fullName}
                       onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                      placeholder="Ex: Dr. Ahmed Alaoui"
-                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                      placeholder="Votre nom et prénom"
+                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
                     />
                     <User className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
                   </div>
@@ -260,8 +512,8 @@ export default function QuoteDrawer() {
                       required
                       value={formData.company}
                       onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                      placeholder="Ex: Laboratoire Agro Mar, Clinique..."
-                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                      placeholder="Nom de votre établissement"
+                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
                     />
                     <Building2 className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
                   </div>
@@ -278,8 +530,8 @@ export default function QuoteDrawer() {
                         required
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        placeholder="+212 6..."
-                        className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        placeholder="+212 6 XX XX XX XX"
+                        className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
                       />
                       <Phone className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
                     </div>
@@ -295,8 +547,8 @@ export default function QuoteDrawer() {
                         required
                         value={formData.city}
                         onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                        placeholder="Casablanca, Agadir..."
-                        className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        placeholder="Votre ville"
+                        className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
                       />
                       <MapPin className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
                     </div>
@@ -313,8 +565,8 @@ export default function QuoteDrawer() {
                       required
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="contact@votre-entreprise.ma"
-                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                      placeholder="votre.email@domaine.com"
+                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
                     />
                     <Mail className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
                   </div>
@@ -341,6 +593,51 @@ export default function QuoteDrawer() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Joindre votre liste d&apos;achats / Cahier des charges (optionnel)
+                  </label>
+                  {attachmentName ? (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#E7EFE0] border border-[#C8DAB8] text-xs text-[#3F6212]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                        <span className="font-semibold truncate">{attachmentName}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttachmentUrl("");
+                          setAttachmentName("");
+                        }}
+                        className="text-slate-500 hover:text-red-600 p-0.5 cursor-pointer"
+                        title="Retirer le fichier"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 hover:border-[#4D7C0F] bg-[#F8FAFC] hover:bg-[#E7EFE0]/40 text-xs font-semibold text-slate-600 hover:text-[#3F6212] transition-colors cursor-pointer">
+                      {uploadingFile ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#4D7C0F]" />
+                      ) : (
+                        <Paperclip className="w-4 h-4 text-[#4D7C0F]" />
+                      )}
+                      <span>
+                        {uploadingFile
+                          ? "Envoi du fichier..."
+                          : "Importer PDF, Excel, Word ou Image (max 10 Mo)"}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.png,.jpg,.jpeg"
+                        onChange={handleAttachmentUpload}
+                        className="hidden"
+                        disabled={uploadingFile}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Précisions ou besoins particuliers
                   </label>
                   <textarea
@@ -348,7 +645,7 @@ export default function QuoteDrawer() {
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     placeholder="Certificat d'étalonnage requis, délai souhaité, etc."
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
                   ></textarea>
                 </div>
 
@@ -356,13 +653,14 @@ export default function QuoteDrawer() {
                   <button
                     type="button"
                     onClick={() => setStep("cart")}
-                    className="w-1/3 py-2.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                    className="w-1/3 py-2.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-full transition-colors cursor-pointer"
                   >
                     Retour
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 text-xs font-black text-slate-950 bg-lime-500 hover:bg-lime-400 rounded-xl shadow-md transition-colors flex items-center justify-center gap-1.5"
+                    disabled={uploadingFile}
+                    className="flex-1 py-2.5 text-xs font-bold text-white bg-[#4D7C0F] hover:bg-[#3F6212] rounded-full shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Envoyer la Demande</span>
@@ -390,20 +688,10 @@ export default function QuoteDrawer() {
                   </p>
                 </div>
 
-                <div className="w-full space-y-2 mt-4">
-                  <a
-                    href={generateWhatsAppUrl()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 bg-lime-500 hover:bg-lime-400 text-slate-950 text-xs font-black rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Confirmer sur WhatsApp</span>
-                  </a>
-
+                <div className="w-full space-y-2 mt-5">
                   <button
                     onClick={handleReset}
-                    className="w-full py-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-xl"
+                    className="w-full py-3 bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold rounded-full shadow-xs transition-colors cursor-pointer"
                   >
                     Fermer et continuer ma visite
                   </button>
@@ -414,27 +702,39 @@ export default function QuoteDrawer() {
 
           {/* Footer of the Drawer */}
           {step === "cart" && items.length > 0 && (
-            <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-2">
+            <div className="p-4 bg-[#F8FAFC] border-t border-slate-200 space-y-2">
               <button
                 onClick={() => setStep("form")}
-                className="w-full py-3 bg-lime-600 hover:bg-lime-500 text-slate-950 rounded-xl text-xs font-black shadow-md flex items-center justify-center gap-2 transition-colors"
+                className="w-full py-3 bg-[#4D7C0F] hover:bg-[#3F6212] text-white rounded-full text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Finaliser ma Demande de Devis</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <a
-                href={generateWhatsAppUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Transmettre la liste par WhatsApp</span>
-              </a>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrintPdfSummary}
+                  className="py-2.5 px-3 bg-white hover:bg-[#E7EFE0]/60 text-slate-700 hover:text-[#3F6212] border border-slate-300/80 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  title="Télécharger ou imprimer un récapitulatif PDF ROBOLAB"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#4D7C0F]" />
+                  <span>Récapitulatif PDF</span>
+                </button>
+
+                <a
+                  href={generateWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2.5 px-3 bg-[#E7EFE0] hover:bg-[#d8e8c8] text-[#3F6212] border border-[#C8DAB8] rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
 
               <p className="text-[11px] text-center text-slate-500 pt-1">
-                ✓ Devis gratuit sous 24h • Fiches techniques & Certificats inclus
+                ✓ Devis gratuit sous 24h • Option Cahier des charges PDF / Excel
               </p>
             </div>
           )}
