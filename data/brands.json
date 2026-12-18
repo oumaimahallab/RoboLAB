@@ -1,0 +1,182 @@
+[
+  {
+    "id": "scitek",
+    "name": "Scitek",
+    "src": "/uploads/scitek-1797500288864.png"
+  },
+  {
+    "id": "sartorius",
+    "name": "Sartorius",
+    "src": "/images/official-brands/sartorius.svg"
+  },
+  {
+    "id": "merck",
+    "name": "Merck",
+    "src": "/images/official-brands/merck.svg"
+  },
+  {
+    "id": "thermo-scientific",
+    "name": "Thermo Scientific",
+    "src": "/images/official-brands/thermo-scientific.svg"
+  },
+  {
+    "id": "hach",
+    "name": "Hach",
+    "src": "/images/official-brands/hach.png"
+  },
+  {
+    "id": "corning",
+    "name": "Corning",
+    "src": "/images/official-brands/corning.svg"
+  },
+  {
+    "id": "bd",
+    "name": "BD",
+    "src": "/images/official-brands/bd.svg"
+  },
+  {
+    "id": "brand",
+    "name": "Brand",
+    "src": "/images/official-brands/brand.svg"
+  },
+  {
+    "id": "buchi",
+    "name": "Büchi",
+    "src": "/images/official-brands/buchi.svg"
+  },
+  {
+    "id": "draeger",
+    "name": "Dräger",
+    "src": "/images/official-brands/draeger.svg"
+  },
+  {
+    "id": "miele",
+    "name": "Miele",
+    "src": "/images/official-brands/miele.svg"
+  },
+  {
+    "id": "olympus",
+    "name": "Olympus",
+    "src": "/images/official-brands/olympus.svg"
+  },
+  {
+    "id": "konica-minolta",
+    "name": "Konica Minolta",
+    "src": "/images/official-brands/konica-minolta.svg"
+  },
+  {
+    "id": "ika",
+    "name": "IKA",
+    "src": "/images/official-brands/ika.svg"
+  },
+  {
+    "id": "xylem",
+    "name": "Xylem",
+    "src": "/images/official-brands/xylem.png"
+  },
+  {
+    "id": "veolia",
+    "name": "Veolia",
+    "src": "/images/official-brands/veolia.svg"
+  },
+  {
+    "id": "lauda",
+    "name": "Lauda",
+    "src": "/images/official-brands/lauda.svg"
+  },
+  {
+    "id": "duran-group",
+    "name": "Duran Group",
+    "src": "/images/official-brands/duran-group.png"
+  },
+  {
+    "id": "memmert",
+    "name": "Memmert",
+    "src": "/images/official-brands/memmert.svg"
+  },
+  {
+    "id": "hettich",
+    "name": "Hettich",
+    "src": "/images/official-brands/hettich.svg"
+  },
+  {
+    "id": "retsch",
+    "name": "Retsch",
+    "src": "/images/official-brands/retsch.svg"
+  },
+  {
+    "id": "nabertherm",
+    "name": "Nabertherm",
+    "src": "/images/official-brands/nabertherm.svg"
+  },
+  {
+    "id": "atago",
+    "name": "Atago",
+    "src": "/images/official-brands/atago.png"
+  },
+  {
+    "id": "hygiena",
+    "name": "Hygiena",
+    "src": "/images/official-brands/hygiena.svg"
+  },
+  {
+    "id": "erlab",
+    "name": "Erlab",
+    "src": "/images/official-brands/erlab.png"
+  },
+  {
+    "id": "precisa",
+    "name": "Precisa",
+    "src": "/images/official-brands/precisa.png"
+  },
+  {
+    "id": "deltalab",
+    "name": "Deltalab",
+    "src": "/images/official-brands/deltalab.png"
+  },
+  {
+    "id": "romer-labs",
+    "name": "Romer Labs",
+    "src": "/images/official-brands/romer-labs.svg"
+  },
+  {
+    "id": "bochem",
+    "name": "Bochem",
+    "src": "/images/official-brands/bochem.png"
+  },
+  {
+    "id": "filtratech",
+    "name": "FiltraTECH",
+    "src": "/images/official-brands/filtratech.svg"
+  },
+  {
+    "id": "labplas",
+    "name": "Labplas",
+    "src": "/images/official-brands/labplas.png"
+  },
+  {
+    "id": "trionyx",
+    "name": "Trionyx",
+    "src": "/images/official-brands/trionyx.png"
+  },
+  {
+    "id": "decon-labs",
+    "name": "Decon Labs",
+    "src": "/images/official-brands/decon-labs.svg"
+  },
+  {
+    "id": "inlabtec",
+    "name": "Inlabtec",
+    "src": "/images/official-brands/inlabtec.png"
+  },
+  {
+    "id": "sherwood",
+    "name": "Sherwood",
+    "src": "/images/official-brands/sherwood.svg"
+  },
+  {
+    "id": "sodibox",
+    "name": "SodiBox",
+    "src": "/images/official-brands/sodibox.svg"
+  }
+]

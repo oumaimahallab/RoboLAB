@@ -12,16 +12,55 @@ import {
   Search,
   RefreshCw,
   Paperclip,
-  Download
+  Download,
+  FileSpreadsheet,
+  Check,
+  AlertTriangle,
+  Zap,
+  CheckCircle2,
 } from "lucide-react";
+
+const QUICK_REPLIES = [
+  {
+    id: "received",
+    label: "Bien reçu (Devis 24h)",
+    buildMessage: (name: string, ticket: string) =>
+      `Bonjour ${name}, nous avons bien reçu votre demande ROBOLAB (${ticket}). Notre équipe technique prépare votre offre chiffrée sous 24h ouvrées.`,
+  },
+  {
+    id: "stock",
+    label: "En stock à Casablanca",
+    buildMessage: (name: string, ticket: string) =>
+      `Bonjour ${name}, suite à votre demande ROBOLAB (${ticket}), les références souhaitées sont disponibles en stock à Casablanca (expédition 24/48h). Pouvez-vous nous confirmer les quantités ?`,
+  },
+  {
+    id: "ready",
+    label: "Votre devis est prêt",
+    buildMessage: (name: string, ticket: string) =>
+      `Bonjour ${name}, votre devis ROBOLAB (${ticket}) est prêt ! Souhaitez-vous le recevoir par e-mail ou directement ici sur WhatsApp ?`,
+  },
+];
 
 export default function AdminRequestsPage() {
   const [quotes, setQuotes] = useState<any[]>([]);
   const [contacts, setContacts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"all" | "quotes" | "contacts">("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "quotes" | "contacts">(
+    "all"
+  );
+  const [statusFilter, setStatusFilter] = useState<
+    "pending" | "in_progress" | "done" | "all"
+  >("all");
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const flashToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  };
 
   const loadRequests = async () => {
     setLoading(true);
@@ -29,8 +68,18 @@ export default function AdminRequestsPage() {
       const res = await fetch("/api/admin/requests");
       const data = await res.json();
       if (data.success) {
-        setQuotes(data.quotes || []);
-        setContacts(data.contacts || []);
+        const qList = data.quotes || [];
+        const cList = data.contacts || [];
+        setQuotes(qList);
+        setContacts(cList);
+
+        // Default to "À traiter" if there are pending requests
+        const hasPending =
+          qList.some((q: any) => !q.status || q.status === "Nouveau") ||
+          cList.some((c: any) => !c.status || c.status === "Nouveau");
+        setStatusFilter((prev) =>
+          prev === "all" && hasPending ? "pending" : prev
+        );
       }
     } catch (err) {
       console.error("Erreur chargement demandes:", err);
@@ -48,42 +97,59 @@ export default function AdminRequestsPage() {
       const res = await fetch("/api/admin/requests", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status })
+        body: JSON.stringify({ id, status }),
       });
       const data = await res.json();
       if (data.success) {
         setQuotes((prev) =>
-          prev.map((q) => (q.id === id || q.quoteReference === id ? { ...q, status } : q))
+          prev.map((q) =>
+            q.id === id || q.quoteReference === id ? { ...q, status } : q
+          )
+        );
+        setContacts((prev) =>
+          prev.map((c) => (c.id === id ? { ...c, status } : c))
         );
         if (selectedItem?.id === id) {
           setSelectedItem((prev: any) => (prev ? { ...prev, status } : null));
         }
+        flashToast(`Statut mis à jour : "${status}".`);
       }
     } catch (err) {
       console.error(err);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Voulez-vous supprimer définitivement cette demande ?")) return;
-
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      const res = await fetch(`/api/admin/requests?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
-      });
+      const res = await fetch(
+        `/api/admin/requests?id=${encodeURIComponent(deleteTarget.id)}`,
+        {
+          method: "DELETE",
+        }
+      );
       const data = await res.json();
       if (data.success) {
-        setQuotes((prev) => prev.filter((q) => q.id !== id && q.quoteReference !== id));
-        setContacts((prev) => prev.filter((c) => c.id !== id));
-        if (selectedItem?.id === id) setSelectedItem(null);
+        setQuotes((prev) =>
+          prev.filter(
+            (q) => q.id !== deleteTarget.id && q.quoteReference !== deleteTarget.id
+          )
+        );
+        setContacts((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+        if (selectedItem?.id === deleteTarget.id) setSelectedItem(null);
+        setDeleteTarget(null);
+        flashToast("Demande supprimée.");
       }
-    } catch (err) {
+    } catch {
       alert("Erreur lors de la suppression.");
+    } finally {
+      setDeleting(false);
     }
   };
 
   const allRequests = [
-    ...quotes.map((q) => ({ ...q, type: "quote" })),
+    ...quotes.map((q) => ({ ...q, status: q.status || "Nouveau", type: "quote" })),
     ...contacts.map((c) => ({
       id: c.id,
       quoteReference: c.id,
@@ -96,19 +162,40 @@ export default function AdminRequestsPage() {
       notes: c.message,
       items: [],
       totalItems: 0,
-      status: "Message Contact",
+      status: c.status || "Nouveau",
       createdAt: c.createdAt,
-      type: "contact"
-    }))
-  ].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      type: "contact",
+    })),
+  ].sort(
+    (a, b) =>
+      new Date(b.createdAt || 0).getTime() -
+      new Date(a.createdAt || 0).getTime()
+  );
 
   const uniqueRequests = allRequests.filter(
     (item, index, self) => index === self.findIndex((t) => t.id === item.id)
   );
 
+  const pendingCount = uniqueRequests.filter(
+    (r) => !r.status || r.status === "Nouveau"
+  ).length;
+  const inProgressCount = uniqueRequests.filter(
+    (r) => r.status === "En cours" || r.status === "Devis envoyé"
+  ).length;
+  const doneCount = uniqueRequests.filter((r) => r.status === "Traité").length;
+
   const filteredRequests = uniqueRequests.filter((item) => {
     if (typeFilter === "quotes" && item.type !== "quote") return false;
     if (typeFilter === "contacts" && item.type !== "contact") return false;
+
+    if (statusFilter === "pending" && item.status !== "Nouveau") return false;
+    if (
+      statusFilter === "in_progress" &&
+      item.status !== "En cours" &&
+      item.status !== "Devis envoyé"
+    )
+      return false;
+    if (statusFilter === "done" && item.status !== "Traité") return false;
 
     if (searchTerm.trim()) {
       const query = searchTerm.toLowerCase();
@@ -124,102 +211,226 @@ export default function AdminRequestsPage() {
     return true;
   });
 
-  const getWhatsAppReplyUrl = (item: any) => {
+  const getWhatsAppUrl = (item: any, customMsg?: string) => {
     const cleanPhone = (item.phone || "").replace(/[^0-9]/g, "");
-    const formattedPhone = cleanPhone.startsWith("0") ? `212${cleanPhone.slice(1)}` : cleanPhone;
-    const msg = `Bonjour ${item.fullName || ""}, suite à votre demande ROBOLAB (Ticket ${item.quoteReference || item.id})…`;
+    const formattedPhone = cleanPhone.startsWith("0")
+      ? `212${cleanPhone.slice(1)}`
+      : cleanPhone;
+    const msg =
+      customMsg ||
+      `Bonjour ${item.fullName || ""}, suite à votre demande ROBOLAB (Ticket ${
+        item.quoteReference || item.id
+      })…`;
     return formattedPhone
       ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/212679706224?text=${encodeURIComponent(msg)}`;
   };
 
+  const handleExportCsv = () => {
+    const headers = [
+      "Ticket",
+      "Type",
+      "Statut",
+      "Client",
+      "Société",
+      "Téléphone",
+      "Email",
+      "Ville",
+      "Date",
+      "Message",
+    ];
+    const escapeCell = (val: any) =>
+      `"${String(val ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+    const rows = filteredRequests.map((r) =>
+      [
+        r.quoteReference || r.id,
+        r.type === "quote" ? "Devis" : "Contact",
+        r.status || "Nouveau",
+        r.fullName || "",
+        r.company || "",
+        r.phone || "",
+        r.email || "",
+        r.city || "",
+        r.createdAt ? new Date(r.createdAt).toLocaleString("fr-FR") : "",
+        r.notes || r.sector || "",
+      ]
+        .map(escapeCell)
+        .join(";")
+    );
+    const csv = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `robolab-demandes-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    flashToast(`${filteredRequests.length} demande(s) exportée(s) en CSV.`);
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Toast */}
+      {toast && (
+        <div className="p-3.5 bg-[#E7EFE0] border border-[#C8DAB8] text-[#3F6212] rounded-2xl flex items-center gap-2.5 text-xs font-semibold">
+          <CheckCircle2 className="w-4 h-4 text-[#4D7C0F] shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2.5">
             <Inbox className="w-6 h-6 text-[#4D7C0F]" />
-            <span>Demandes & Devis Clients</span>
+            <span>Demandes &amp; Devis Clients</span>
           </h1>
           <p className="text-xs text-slate-600 mt-1">
-            Boîte de réception unifiée pour tous les devis et messages du site.
+            Répondez en 1 clic sur WhatsApp ou e-mail et exportez votre suivi en
+            CSV.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadRequests}
-          className="px-4 py-2 rounded-full bg-[#F8FAFC] hover:bg-white border border-slate-300 text-slate-700 text-xs font-semibold inline-flex items-center gap-2 self-start sm:self-auto cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>Actualiser</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filteredRequests.length === 0}
+            className="px-4 py-2 rounded-full bg-white hover:bg-[#E7EFE0] border border-slate-300 hover:border-[#C8DAB8] text-slate-700 hover:text-[#3F6212] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#4D7C0F]" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={loadRequests}
+            className="px-4 py-2 rounded-full bg-[#F8FAFC] hover:bg-white border border-slate-300 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+            />
+            <span>Actualiser</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filters Bar */}
-      <div className="bg-[#F8FAFC] p-4 rounded-2xl border border-slate-300/60 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
+      {/* Status Priority Tabs + Search */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Status Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { key: "pending", label: `À traiter (${pendingCount})` },
+              { key: "in_progress", label: `En cours (${inProgressCount})` },
+              { key: "done", label: `Traités (${doneCount})` },
+              { key: "all", label: `Tous (${uniqueRequests.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key as any)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  statusFilter === tab.key
+                    ? "bg-[#4D7C0F] text-white shadow-2xs"
+                    : "bg-white text-slate-600 border border-slate-200 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Type Filter */}
+          <div className="inline-flex items-center p-1 rounded-full bg-[#E4E9F0] border border-slate-300/70">
+            {(["all", "quotes", "contacts"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setTypeFilter(tab)}
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                  typeFilter === tab
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab === "all"
+                  ? "Tout"
+                  : tab === "quotes"
+                  ? "Devis"
+                  : "Contacts"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Search Input */}
+        <div className="relative max-w-md">
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Rechercher client, société, ticket..."
+            placeholder="Rechercher client, société, ticket, téléphone..."
             className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F]"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-        </div>
-
-        <div className="inline-flex items-center p-1 rounded-full bg-[#E4E9F0] border border-slate-300/70">
-          {(["all", "quotes", "contacts"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setTypeFilter(tab)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                typeFilter === tab
-                  ? "bg-[#4D7C0F] text-white shadow-2xs"
-                  : "text-slate-700 hover:text-slate-900"
-              }`}
-            >
-              {tab === "all" ? "Tout" : tab === "quotes" ? "Devis" : "Contacts"}
-            </button>
-          ))}
         </div>
       </div>
 
       {/* 2-Column Clean Inbox */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left List (5 cols) */}
-        <div className="lg:col-span-5 bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-2xs overflow-hidden divide-y divide-slate-200/80">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden divide-y divide-slate-100">
           {loading ? (
-            <div className="p-8 text-center text-xs text-slate-500">Chargement…</div>
-          ) : filteredRequests.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              Aucune demande trouvée.
+              Chargement…
+            </div>
+          ) : filteredRequests.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 space-y-1">
+              <p className="font-semibold text-slate-700">
+                Aucune demande dans cette vue.
+              </p>
+              {statusFilter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("all")}
+                  className="text-[#4D7C0F] font-bold hover:underline cursor-pointer"
+                >
+                  Voir toutes les demandes →
+                </button>
+              )}
             </div>
           ) : (
             filteredRequests.map((item) => {
               const isSelected = selectedItem?.id === item.id;
+              const isNew = !item.status || item.status === "Nouveau";
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setSelectedItem(item)}
                   className={`w-full text-left p-4 transition-colors cursor-pointer space-y-1.5 ${
-                    isSelected ? "bg-[#E7EFE0]/70" : "hover:bg-white"
+                    isSelected ? "bg-[#E7EFE0]/80" : "hover:bg-white"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]">
-                      {item.type === "quote" ? "Devis" : "Contact"}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]">
+                        {item.type === "quote" ? "Devis" : "Contact"}
+                      </span>
+                      {isNew && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
+                          Nouveau
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[10px] font-mono text-slate-500">
                       {item.quoteReference || item.id}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-900 truncate">
-                    {item.fullName || "Client"} {item.company ? `• ${item.company}` : ""}
+                    {item.fullName || "Client"}{" "}
+                    {item.company ? `• ${item.company}` : ""}
                   </p>
                   <p className="text-[11px] text-slate-600 line-clamp-1">
                     {item.sector || item.notes || "Demande de renseignements"}
@@ -231,7 +442,7 @@ export default function AdminRequestsPage() {
         </div>
 
         {/* Right Detail Panel (7 cols) */}
-        <div className="lg:col-span-7 bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-2xs p-6 md:p-8">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 sm:p-7">
           {!selectedItem ? (
             <div className="py-16 text-center space-y-2">
               <Inbox className="w-8 h-8 text-slate-400 mx-auto" />
@@ -239,11 +450,13 @@ export default function AdminRequestsPage() {
                 Sélectionnez une demande à gauche
               </p>
               <p className="text-xs text-slate-500">
-                Vous pourrez consulter tous les détails du client et répondre directement sur WhatsApp.
+                Utilisez les réponses rapides WhatsApp/Email pour traiter chaque
+                demande en 1 clic.
               </p>
             </div>
           ) : (
             <div className="space-y-6">
+              {/* Top Header + Status + 1-click Done */}
               <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200/80">
                 <div className="space-y-1">
                   <span className="text-[11px] font-mono font-bold text-[#4D7C0F]">
@@ -260,10 +473,12 @@ export default function AdminRequestsPage() {
                   )}
                 </div>
 
-                {selectedItem.type === "quote" && (
+                <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={selectedItem.status || "Nouveau"}
-                    onChange={(e) => handleUpdateStatus(selectedItem.id, e.target.value)}
+                    onChange={(e) =>
+                      handleUpdateStatus(selectedItem.id, e.target.value)
+                    }
                     className="text-xs font-semibold px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 focus:outline-none focus:border-[#4D7C0F]"
                   >
                     <option value="Nouveau">Nouveau</option>
@@ -271,22 +486,47 @@ export default function AdminRequestsPage() {
                     <option value="Devis envoyé">Devis envoyé</option>
                     <option value="Traité">Traité</option>
                   </select>
-                )}
+
+                  {selectedItem.status !== "Traité" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleUpdateStatus(selectedItem.id, "Traité")
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Traité</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Client Contact Info */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              {/* Client Contact Info (Clickable Phone & Email) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                 {selectedItem.phone && (
-                  <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-2 text-slate-700">
+                  <a
+                    href={`tel:${selectedItem.phone}`}
+                    className="p-3 rounded-xl bg-white hover:bg-[#E7EFE0]/60 border border-slate-200 flex items-center gap-2 text-slate-700 transition-colors"
+                  >
                     <Phone className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
-                    <span className="font-mono truncate">{selectedItem.phone}</span>
-                  </div>
+                    <span className="font-mono truncate">
+                      {selectedItem.phone}
+                    </span>
+                  </a>
                 )}
                 {selectedItem.email && (
-                  <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-2 text-slate-700">
+                  <a
+                    href={`mailto:${selectedItem.email}?subject=${encodeURIComponent(
+                      `Suite à votre demande ROBOLAB (${
+                        selectedItem.quoteReference || selectedItem.id
+                      })`
+                    )}`}
+                    className="p-3 rounded-xl bg-white hover:bg-[#E7EFE0]/60 border border-slate-200 flex items-center gap-2 text-slate-700 transition-colors"
+                  >
                     <Mail className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
                     <span className="truncate">{selectedItem.email}</span>
-                  </div>
+                  </a>
                 )}
                 {selectedItem.city && (
                   <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-2 text-slate-700">
@@ -294,6 +534,34 @@ export default function AdminRequestsPage() {
                     <span className="truncate">{selectedItem.city}</span>
                   </div>
                 )}
+              </div>
+
+              {/* 1-CLICK QUICK REPLIES (WHATSAPP) */}
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#3F6212]">
+                  <Zap className="w-3.5 h-3.5 text-[#4D7C0F]" />
+                  <span>Réponses rapides WhatsApp (1 clic)</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_REPLIES.map((tpl) => {
+                    const text = tpl.buildMessage(
+                      selectedItem.fullName || "Madame/Monsieur",
+                      selectedItem.quoteReference || selectedItem.id
+                    );
+                    return (
+                      <a
+                        key={tpl.id}
+                        href={getWhatsAppUrl(selectedItem, text)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E7EFE0] hover:bg-[#d8e8c8] border border-[#C8DAB8] text-[#3F6212] text-[11px] font-bold transition-colors"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        <span>{tpl.label}</span>
+                      </a>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Message / Notes */}
@@ -324,7 +592,8 @@ export default function AdminRequestsPage() {
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Paperclip className="w-4 h-4 shrink-0" />
                       <span className="text-xs font-bold truncate">
-                        {selectedItem.attachmentName || "Télécharger le document joint"}
+                        {selectedItem.attachmentName ||
+                          "Télécharger le document joint"}
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold shrink-0">
@@ -343,7 +612,10 @@ export default function AdminRequestsPage() {
                   </h4>
                   <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100">
                     {selectedItem.items.map((prod: any, i: number) => (
-                      <div key={i} className="px-4 py-3 flex items-center justify-between text-xs">
+                      <div
+                        key={i}
+                        className="px-4 py-3 flex items-center justify-between text-xs"
+                      >
                         <div>
                           <p className="font-semibold text-slate-900">
                             {prod.name || prod.product?.name || "Équipement"}
@@ -363,19 +635,35 @@ export default function AdminRequestsPage() {
 
               {/* Bottom Actions */}
               <div className="pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-                <a
-                  href={getWhatsAppReplyUrl(selectedItem)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-semibold transition-colors shadow-2xs"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>Répondre sur WhatsApp</span>
-                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={getWhatsAppUrl(selectedItem)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-semibold transition-colors shadow-2xs"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Ouvrir WhatsApp</span>
+                  </a>
+
+                  {selectedItem.email && (
+                    <a
+                      href={`mailto:${selectedItem.email}?subject=${encodeURIComponent(
+                        `Devis ROBOLAB - ${
+                          selectedItem.quoteReference || selectedItem.id
+                        }`
+                      )}`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition-colors"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#4D7C0F]" />
+                      <span>E-mail</span>
+                    </a>
+                  )}
+                </div>
 
                 <button
                   type="button"
-                  onClick={() => handleDelete(selectedItem.id)}
+                  onClick={() => setDeleteTarget(selectedItem)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -386,6 +674,49 @@ export default function AdminRequestsPage() {
           )}
         </div>
       </div>
+
+      {/* Clean Light Delete Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="bg-[#F8FAFC] border border-slate-300/80 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-xl">
+            <div className="flex items-start gap-3.5">
+              <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-red-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">
+                  Supprimer cette demande ?
+                </h3>
+                <p className="text-xs text-slate-600">
+                  La demande de{" "}
+                  <strong>{deleteTarget.fullName || "ce client"}</strong> (
+                  {deleteTarget.quoteReference || deleteTarget.id}) sera
+                  définitivement effacée.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/70 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? "Suppression..." : "Supprimer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

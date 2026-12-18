@@ -1,5 +1,4 @@
 import React from "react";
-import Image from "next/image";
 import {
   CheckCircle2,
   Users,
@@ -7,6 +6,7 @@ import {
   Wrench,
   Clock
 } from "lucide-react";
+import AProposDualShowcase from "@/components/AProposDualShowcase";
 
 export const metadata = {
   title: "À Propos de ROBOLAB | Partenaire en Solutions et Équipements de Laboratoire au Maroc",
@@ -66,18 +66,9 @@ export default function AProposPage() {
           </p>
         </div>
 
-        {/* Centerpiece Architectural Frame: Panoramic Photo + Docked Stats Bar */}
+        {/* Centerpiece Architectural Frame: Interactive 3D Dual Showcase + Docked Stats Bar */}
         <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/70 shadow-md shadow-slate-300/40 overflow-hidden">
-          <div className="relative w-full aspect-[1024/340] bg-[#E4E9F0]">
-            <Image
-              src="/images/robolab-entrepot-a-propos.jpg"
-              alt="Plateforme Logistique et Stockage Général ROBOLAB TECHNOLOGY"
-              fill
-              unoptimized
-              priority
-              className="object-cover object-center"
-            />
-          </div>
+          <AProposDualShowcase />
 
           {/* Integrated 4-Metric Architectural Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80 border-t border-slate-200/80 bg-[#F8FAFC]">

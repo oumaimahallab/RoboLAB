@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import ServiceWorkflowLive from "@/components/ServiceWorkflowLive";
 import {
   ShieldCheck,
   Wrench,
@@ -291,20 +291,9 @@ export default function ServicesPage() {
         </div>
       </section>
 
-      {/* 4. WORKFLOW: 4 STEP PROCESS (Illustrated Infographic matching User Request) */}
+      {/* 4. WORKFLOW: LIVE INTERACTIVE 4-STEP INTERVENTION PIPELINE */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white rounded-3xl p-4 sm:p-8 md:p-10 border border-slate-200/80 shadow-xs flex flex-col items-center">
-          <div className="relative w-full aspect-[1024/321] max-w-5xl rounded-2xl overflow-hidden">
-            <Image
-              src="/images/methodologie-intervention-robolab.jpg"
-              alt="Méthodologie Éprouvée - Comment se Déroule une Intervention ROBOLAB"
-              fill
-              unoptimized
-              priority
-              className="object-contain"
-            />
-          </div>
-        </div>
+        <ServiceWorkflowLive />
       </section>
 
       {/* 5. QUALITY & ACCREDITATIONS (Soft Reassurance) */}

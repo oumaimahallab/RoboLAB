@@ -4,23 +4,41 @@ import React, { useState, useEffect } from "react";
 import {
   Sliders,
   Phone,
-  Mail,
-  MapPin,
-  Clock,
   Sparkles,
   Save,
   CheckCircle2,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  Monitor,
+  Smartphone,
+  Eye,
+  EyeOff,
+  ExternalLink,
 } from "lucide-react";
 import { SiteSettings } from "@/lib/dataStore";
+
+const PREVIEW_PAGES = [
+  { label: "Accueil", path: "/" },
+  { label: "À Propos", path: "/a-propos" },
+  { label: "Services", path: "/services" },
+  { label: "Catalogue", path: "/catalogue" },
+];
 
 export default function AdminContentPage() {
   const [settings, setSettings] = useState<Partial<SiteSettings>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+
+  // Live Split-Screen Preview state
+  const [showPreview, setShowPreview] = useState(true);
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">(
+    "desktop"
+  );
+  const [previewPath, setPreviewPath] = useState("/");
+  const [previewKey, setPreviewKey] = useState(0);
 
   const loadSettings = async () => {
     setLoading(true);
@@ -29,6 +47,7 @@ export default function AdminContentPage() {
       const data = await res.json();
       if (data.success) {
         setSettings(data.settings || {});
+        setIsDirty(false);
       }
     } catch {
       setError("Erreur chargement des paramètres.");
@@ -41,8 +60,13 @@ export default function AdminContentPage() {
     loadSettings();
   }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const updateField = (patch: Partial<SiteSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+    setIsDirty(true);
+  };
+
+  const handleSave = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setSaving(true);
     setError("");
     setSuccess(false);
@@ -51,11 +75,13 @@ export default function AdminContentPage() {
       const res = await fetch("/api/admin/content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings)
+        body: JSON.stringify(settings),
       });
       const data = await res.json();
       if (data.success) {
         setSuccess(true);
+        setIsDirty(false);
+        setPreviewKey((k) => k + 1); // Auto-refresh live preview!
         setTimeout(() => setSuccess(false), 4000);
       } else {
         setError(data.error || "Erreur enregistrement.");
@@ -69,243 +95,388 @@ export default function AdminContentPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh] text-slate-400 gap-3 text-xs">
-        <RefreshCw className="w-5 h-5 animate-spin text-lime-400" />
+      <div className="flex items-center justify-center min-h-[50vh] text-slate-500 gap-3 text-xs">
+        <RefreshCw className="w-5 h-5 animate-spin text-[#4D7C0F]" />
         <span>Chargement des paramètres du site...</span>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
-      {/* Title */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 pb-20">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-black text-white flex items-center gap-2.5">
-            <Sliders className="w-6 h-6 text-lime-400" />
-            <span>Contenu du Site & Coordonnées</span>
+          <h1 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2.5">
+            <Sliders className="w-6 h-6 text-[#4D7C0F]" />
+            <span>Contenu du Site &amp; Aperçu en Direct</span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Modifiez en direct les coordonnées, numéros WhatsApp, emails officiels et textes d&apos;accroche.
+          <p className="text-xs text-slate-600 mt-1">
+            Modifiez vos coordonnées et textes à gauche, vérifiez le rendu en
+            direct à droite sans quitter l&apos;admin.
           </p>
         </div>
 
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="px-6 py-2.5 bg-lime-500 hover:bg-lime-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-lime-500/10 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-        >
-          <Save className="w-4 h-4" />
-          <span>{saving ? "Enregistrement..." : "Enregistrer"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setShowPreview((v) => !v)}
+            className="hidden xl:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            {showPreview ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+                <span>Masquer l&apos;aperçu</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5 text-[#4D7C0F]" />
+                <span>Afficher l&apos;aperçu</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSave()}
+            disabled={saving}
+            className="px-6 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-bold text-xs rounded-full shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? "Enregistrement..." : "Enregistrer"}</span>
+          </button>
+        </div>
       </div>
 
       {success && (
-        <div className="p-4 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-2xl text-xs flex items-center gap-2.5 animate-in fade-in duration-200">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-          <span>Les modifications ont été publiées sur le site avec succès !</span>
+        <div className="p-4 bg-[#E7EFE0] border border-[#C8DAB8] text-[#3F6212] rounded-2xl text-xs font-semibold flex items-center gap-2.5">
+          <CheckCircle2 className="w-5 h-5 text-[#4D7C0F] shrink-0" />
+          <span>
+            Modifications publiées ! L&apos;aperçu en direct vient d&apos;être
+            actualisé.
+          </span>
         </div>
       )}
 
       {error && (
-        <div className="p-4 bg-red-500/15 border border-red-500/30 text-red-300 rounded-2xl text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs font-semibold flex items-center gap-2.5">
+          <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Section 1: Coordonnées Officielles */}
-        <div className="bg-slate-950 p-6 md:p-8 rounded-3xl border border-slate-800 space-y-6">
-          <h2 className="text-sm font-bold text-white border-b border-slate-850 pb-3 flex items-center gap-2">
-            <Phone className="w-4 h-4 text-lime-400" />
-            <span>1. Coordonnées Officielles de Contact</span>
-          </h2>
+      {/* SPLIT-SCREEN WORKSPACE */}
+      <div
+        className={`grid grid-cols-1 gap-6 items-start ${
+          showPreview ? "xl:grid-cols-12" : "max-w-4xl"
+        }`}
+      >
+        {/* LEFT PANE : SETTINGS FORM */}
+        <form
+          onSubmit={handleSave}
+          className={`space-y-6 ${showPreview ? "xl:col-span-6" : ""}`}
+        >
+          {/* Section 1: Coordonnées Officielles */}
+          <div className="bg-[#F8FAFC] p-6 rounded-3xl border border-slate-300/60 shadow-2xs space-y-5">
+            <h2 className="text-sm font-black text-slate-900 border-b border-slate-200/80 pb-3 flex items-center gap-2">
+              <Phone className="w-4 h-4 text-[#4D7C0F]" />
+              <span>1. Coordonnées Officielles</span>
+            </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Numéro WhatsApp International (sans le +) *
-              </label>
-              <input
-                type="text"
-                required
-                value={settings.contactWhatsApp || ""}
-                onChange={(e) => setSettings({ ...settings, contactWhatsApp: e.target.value })}
-                placeholder="212679706224"
-                className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
-              />
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                Format d&apos;envoi WhatsApp (ex: 212679706224)
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Numéro WhatsApp Affiché au Public *
-              </label>
-              <input
-                type="text"
-                required
-                value={settings.contactPhone || ""}
-                onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })}
-                placeholder="06 79 70 62 24"
-                className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
-              />
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                Visible sur l&apos;en-tête, le pied de page et les boutons
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Email Officiel de Réception des Devis *
-              </label>
-              <input
-                type="email"
-                required
-                value={settings.contactEmail || ""}
-                onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })}
-                placeholder="commercial@robolab-tech.com"
-                className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
-              />
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                Adresse email qui reçoit les notifications de devis et contact
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Horaires d&apos;Ouverture
-              </label>
-              <input
-                type="text"
-                value={settings.hours || ""}
-                onChange={(e) => setSettings({ ...settings, hours: e.target.value })}
-                placeholder="Lun - Ven : 08h30 - 18h00 | Sam : 09h00 - 13h00"
-                className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Téléphone Fixe Siège Casablanca
-              </label>
-              <input
-                type="text"
-                value={settings.phoneCasablanca || ""}
-                onChange={(e) => setSettings({ ...settings, phoneCasablanca: e.target.value })}
-                placeholder="+212 (0) 522 35 06 66"
-                className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Téléphone Fixe Agence Agadir
-              </label>
-              <input
-                type="text"
-                value={settings.phoneAgadir || ""}
-                onChange={(e) => setSettings({ ...settings, phoneAgadir: e.target.value })}
-                placeholder="+212 (0) 528 28 88 44"
-                className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2: Textes & Slogans Page d'Accueil */}
-        <div className="bg-slate-950 p-6 md:p-8 rounded-3xl border border-slate-800 space-y-6">
-          <h2 className="text-sm font-bold text-white border-b border-slate-850 pb-3 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-lime-400" />
-            <span>2. Textes & Slogans de la Page d&apos;Accueil</span>
-          </h2>
-
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  Titre Hero (Accroche Principale)
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  WhatsApp International (sans +) *
                 </label>
                 <input
                   type="text"
-                  value={settings.heroHeadline || ""}
-                  onChange={(e) => setSettings({ ...settings, heroHeadline: e.target.value })}
-                  placeholder="Matériel, Consommables & Équipements de"
-                  className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                  required
+                  value={settings.contactWhatsApp || ""}
+                  onChange={(e) =>
+                    updateField({ contactWhatsApp: e.target.value })
+                  }
+                  placeholder="212679706224"
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  Mot Mis en Valeur (En Vert Lime)
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Numéro Affiché au Public *
                 </label>
                 <input
                   type="text"
-                  value={settings.heroHighlight || ""}
-                  onChange={(e) => setSettings({ ...settings, heroHighlight: e.target.value })}
-                  placeholder="Laboratoire"
-                  className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-lime-400 font-bold focus:ring-2 focus:ring-lime-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Sous-titre / Paragraphe de Présentation Hero
-              </label>
-              <textarea
-                rows={3}
-                value={settings.heroSubheadline || ""}
-                onChange={(e) => setSettings({ ...settings, heroSubheadline: e.target.value })}
-                placeholder="Distribution d'instruments scientifiques..."
-                className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  Chiffre Références Catalogue
-                </label>
-                <input
-                  type="text"
-                  value={settings.statReferences || ""}
-                  onChange={(e) => setSettings({ ...settings, statReferences: e.target.value })}
-                  placeholder="2 500+"
-                  className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                  required
+                  value={settings.contactPhone || ""}
+                  onChange={(e) =>
+                    updateField({ contactPhone: e.target.value })
+                  }
+                  placeholder="06 79 70 62 24"
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  Délai Moyen Livraison
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Email Réception Devis *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={settings.contactEmail || ""}
+                  onChange={(e) =>
+                    updateField({ contactEmail: e.target.value })
+                  }
+                  placeholder="commercial@robolab-tech.com"
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Horaires d&apos;Ouverture
                 </label>
                 <input
                   type="text"
-                  value={settings.statDelivery || ""}
-                  onChange={(e) => setSettings({ ...settings, statDelivery: e.target.value })}
-                  placeholder="24 / 48h"
-                  className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                  value={settings.hours || ""}
+                  onChange={(e) => updateField({ hours: e.target.value })}
+                  placeholder="Lun - Ven : 08h30 - 18h00"
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Fixe Siège Casablanca
+                </label>
+                <input
+                  type="text"
+                  value={settings.phoneCasablanca || ""}
+                  onChange={(e) =>
+                    updateField({ phoneCasablanca: e.target.value })
+                  }
+                  placeholder="+212 (0) 522 35 06 66"
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Fixe Agence Agadir
+                </label>
+                <input
+                  type="text"
+                  value={settings.phoneAgadir || ""}
+                  onChange={(e) => updateField({ phoneAgadir: e.target.value })}
+                  placeholder="+212 (0) 528 28 88 44"
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
                 />
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Submit */}
-        <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-8 py-3 bg-lime-500 hover:bg-lime-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-lime-500/10 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-4 h-4" />
-            <span>{saving ? "Enregistrement..." : "Enregistrer les Modifications"}</span>
-          </button>
-        </div>
-      </form>
+          {/* Section 2: Textes & Slogans Page d'Accueil */}
+          <div className="bg-[#F8FAFC] p-6 rounded-3xl border border-slate-300/60 shadow-2xs space-y-5">
+            <h2 className="text-sm font-black text-slate-900 border-b border-slate-200/80 pb-3 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#4D7C0F]" />
+              <span>2. Textes &amp; Chiffres Page d&apos;Accueil</span>
+            </h2>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Titre Hero Principal
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.heroHeadline || ""}
+                    onChange={(e) =>
+                      updateField({ heroHeadline: e.target.value })
+                    }
+                    placeholder="Matériel, Consommables & Équipements de"
+                    className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Mot Mis en Valeur (Vert)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.heroHighlight || ""}
+                    onChange={(e) =>
+                      updateField({ heroHighlight: e.target.value })
+                    }
+                    placeholder="Laboratoire"
+                    className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-[#4D7C0F] font-bold focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Sous-titre de Présentation
+                </label>
+                <textarea
+                  rows={3}
+                  value={settings.heroSubheadline || ""}
+                  onChange={(e) =>
+                    updateField({ heroSubheadline: e.target.value })
+                  }
+                  placeholder="Distribution d'instruments scientifiques..."
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Chiffre Références
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.statReferences || ""}
+                    onChange={(e) =>
+                      updateField({ statReferences: e.target.value })
+                    }
+                    placeholder="2 500+"
+                    className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Délai Livraison
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.statDelivery || ""}
+                    onChange={(e) =>
+                      updateField({ statDelivery: e.target.value })
+                    }
+                    placeholder="24 / 48h"
+                    className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Sticky Floating Save Bar */}
+          {isDirty && (
+            <div className="sticky bottom-4 z-20 flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-[#4D7C0F]/40 shadow-lg">
+              <span className="text-xs font-semibold text-slate-700">
+                Modifications non enregistrées
+              </span>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-6 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-bold text-xs rounded-full shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                <span>
+                  {saving ? "Enregistrement..." : "Publier & Actualiser"}
+                </span>
+              </button>
+            </div>
+          )}
+        </form>
+
+        {/* RIGHT PANE : LIVE INTERACTIVE SITE PREVIEW (SHOPIFY-STYLE) */}
+        {showPreview && (
+          <div className="hidden xl:flex xl:col-span-6 flex-col rounded-3xl bg-white border border-slate-300/70 shadow-sm overflow-hidden sticky top-20 h-[calc(100vh-8.5rem)]">
+            {/* Preview Toolbar */}
+            <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              {/* Page Switcher */}
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-[#E4E9F0]">
+                {PREVIEW_PAGES.map((p) => (
+                  <button
+                    key={p.path}
+                    type="button"
+                    onClick={() => setPreviewPath(p.path)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      previewPath === p.path
+                        ? "bg-white text-slate-900 shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Device Toggle + Refresh + Open Tab */}
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-[#E4E9F0]">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice("desktop")}
+                    className={`p-1.5 rounded-md cursor-pointer ${
+                      previewDevice === "desktop"
+                        ? "bg-white text-[#4D7C0F] shadow-2xs"
+                        : "text-slate-500 hover:text-slate-900"
+                    }`}
+                    title="Aperçu PC"
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice("mobile")}
+                    className={`p-1.5 rounded-md cursor-pointer ${
+                      previewDevice === "mobile"
+                        ? "bg-white text-[#4D7C0F] shadow-2xs"
+                        : "text-slate-500 hover:text-slate-900"
+                    }`}
+                    title="Aperçu Téléphone"
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPreviewKey((k) => k + 1)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 cursor-pointer"
+                  title="Recharger l'aperçu"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+
+                <a
+                  href={previewPath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#4D7C0F] hover:bg-slate-200/60"
+                  title="Ouvrir dans un nouvel onglet"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+
+            {/* Live Iframe Canvas */}
+            <div className="flex-1 bg-slate-100 flex items-start justify-center overflow-auto p-3">
+              <div
+                className={`bg-white shadow-md border border-slate-200 overflow-hidden transition-all duration-300 h-full ${
+                  previewDevice === "mobile"
+                    ? "w-[390px] rounded-[28px] border-4 border-slate-800"
+                    : "w-full rounded-xl"
+                }`}
+              >
+                <iframe
+                  key={`${previewPath}-${previewKey}`}
+                  src={previewPath}
+                  title="Aperçu en direct ROBOLAB"
+                  className="w-full h-full border-0"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

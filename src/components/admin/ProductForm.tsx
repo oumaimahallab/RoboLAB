@@ -12,37 +12,56 @@ import {
   Check,
   ArrowLeft,
   Save,
-  AlertCircle
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Zap,
 } from "lucide-react";
-import { Product, Category } from "@/types";
+import { Product } from "@/types";
 
 interface ProductFormProps {
   initialProduct?: Partial<Product>;
   isEdit?: boolean;
+  onSuccess?: () => void;
+  onCancel?: () => void;
 }
 
-export default function ProductForm({ initialProduct, isEdit = false }: ProductFormProps) {
+export default function ProductForm({
+  initialProduct,
+  isEdit = false,
+  onSuccess,
+  onCancel,
+}: ProductFormProps) {
   const router = useRouter();
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(isEdit);
 
   const [formData, setFormData] = useState<Partial<Product>>({
     name: initialProduct?.name || "",
     reference: initialProduct?.reference || "",
     brand: initialProduct?.brand || "Ohaus",
     category: initialProduct?.category || "balances",
-    categoryLabel: initialProduct?.categoryLabel || "Balances & Pesage de Précision",
+    categoryLabel:
+      initialProduct?.categoryLabel || "Balances & Pesage de Précision",
     subcategory: initialProduct?.subcategory || "Balances Analytiques (0.1 mg)",
     price: initialProduct?.price || "Sur devis",
-    inStock: initialProduct?.inStock !== undefined ? initialProduct.inStock : true,
+    inStock:
+      initialProduct?.inStock !== undefined ? initialProduct.inStock : true,
     isPopular: initialProduct?.isPopular || false,
     image: initialProduct?.image || "",
     shortDescription: initialProduct?.shortDescription || "",
     description: initialProduct?.description || "",
     specifications: initialProduct?.specifications || [
       { name: "Portée max", value: "220 g" },
-      { name: "Précision", value: "0.1 mg" }
+      { name: "Précision", value: "0.1 mg" },
     ],
-    features: initialProduct?.features || ["Conforme ISO / BPF", "Écran tactile couleur"],
-    applications: initialProduct?.applications || ["Contrôle Qualité", "Recherche"]
+    features: initialProduct?.features || [
+      "Conforme ISO / BPF",
+      "Écran tactile couleur",
+    ],
+    applications: initialProduct?.applications || [
+      "Contrôle Qualité",
+      "Recherche",
+    ],
   });
 
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -50,15 +69,18 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  // Specifications helpers
   const handleAddSpec = () => {
     setFormData((prev) => ({
       ...prev,
-      specifications: [...(prev.specifications || []), { name: "", value: "" }]
+      specifications: [...(prev.specifications || []), { name: "", value: "" }],
     }));
   };
 
-  const handleUpdateSpec = (index: number, field: "name" | "value", val: string) => {
+  const handleUpdateSpec = (
+    index: number,
+    field: "name" | "value",
+    val: string
+  ) => {
     setFormData((prev) => {
       const list = [...(prev.specifications || [])];
       list[index] = { ...list[index], [field]: val };
@@ -69,11 +91,10 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
   const handleRemoveSpec = (index: number) => {
     setFormData((prev) => ({
       ...prev,
-      specifications: (prev.specifications || []).filter((_, i) => i !== index)
+      specifications: (prev.specifications || []).filter((_, i) => i !== index),
     }));
   };
 
-  // Image upload
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -85,7 +106,7 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
     try {
       const res = await fetch("/api/admin/upload", {
         method: "POST",
-        body
+        body,
       });
       const data = await res.json();
       if (data.success) {
@@ -114,23 +135,29 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
     try {
       const payload = {
         ...formData,
-        id: initialProduct?.id || formData.id
+        id: initialProduct?.id || formData.id,
       };
 
       const res = await fetch("/api/admin/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
 
       if (data.success) {
         setSuccess(true);
-        setTimeout(() => {
-          router.push("/admin/products");
-          router.refresh();
-        }, 1000);
+        if (onSuccess) {
+          setTimeout(() => {
+            onSuccess();
+          }, 450);
+        } else {
+          setTimeout(() => {
+            router.push("/admin/products");
+            router.refresh();
+          }, 900);
+        }
       } else {
         setError(data.error || "Erreur lors de l'enregistrement du produit.");
       }
@@ -142,96 +169,122 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
   };
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-4xl space-y-6">
-      {/* Return button & header */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/admin/products"
-          className="text-xs text-slate-400 hover:text-white transition-colors flex items-center gap-1.5"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Retour au catalogue</span>
-        </Link>
+    <form onSubmit={handleSubmit} className={onCancel ? "space-y-5 pb-6" : "max-w-4xl space-y-5 pb-20"}>
+      {/* Top bar (only shown in full-page mode) */}
+      {!onCancel && (
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/admin/products"
+            className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1.5"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Retour au catalogue</span>
+          </Link>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="px-6 py-2.5 bg-lime-500 hover:bg-lime-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-lime-500/10 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-        >
-          <Save className="w-4 h-4" />
-          <span>{submitting ? "Enregistrement..." : isEdit ? "Enregistrer les Modifications" : "Créer le Produit"}</span>
-        </button>
-      </div>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-5 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-bold text-xs rounded-full shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            <span>
+              {submitting
+                ? "Enregistrement..."
+                : isEdit
+                ? "Enregistrer"
+                : "Publier le Produit"}
+            </span>
+          </button>
+        </div>
+      )}
 
       {error && (
-        <div className="p-4 bg-red-500/15 border border-red-500/30 text-red-300 rounded-2xl text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs font-semibold flex items-center gap-2.5">
+          <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="p-4 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-2xl text-xs flex items-center gap-2.5">
-          <Check className="w-5 h-5 text-emerald-400 shrink-0" />
+        <div className="p-4 bg-[#E7EFE0] border border-[#C8DAB8] text-[#3F6212] rounded-2xl text-xs font-semibold flex items-center gap-2.5">
+          <Check className="w-5 h-5 text-[#4D7C0F] shrink-0" />
           <span>Produit enregistré avec succès ! Redirection en cours...</span>
         </div>
       )}
 
-      {/* Main Form Fields */}
-      <div className="bg-slate-950 p-6 md:p-8 rounded-3xl border border-slate-800 space-y-6">
-        <h2 className="text-base font-bold text-white border-b border-slate-850 pb-4">
-          Informations Générales
-        </h2>
+      {/* CARD 1 : AJOUT EXPRESS (Essential Fields Only) */}
+      <div className="bg-[#F8FAFC] p-6 md:p-7 rounded-3xl border border-slate-300/60 shadow-2xs space-y-6">
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-4">
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-[#E7EFE0] text-[#4D7C0F]">
+              <Zap className="w-4 h-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-black text-slate-900">
+                Informations Essentielles (Ajout Express)
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Remplissez ces champs clés pour publier en 20 secondes.
+              </p>
+            </div>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Nom */}
           <div className="md:col-span-2">
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Désignation / Nom du Produit *
             </label>
             <input
               type="text"
               required
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
               placeholder="ex: Balance Analytique Ohaus Pioneer PX224"
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
+              className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
             />
           </div>
 
           {/* Référence */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Référence Catalogue *
             </label>
             <input
               type="text"
               required
               value={formData.reference}
-              onChange={(e) => setFormData({ ...formData, reference: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, reference: e.target.value })
+              }
               placeholder="ex: PX224 / RB-OH-01"
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
+              className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
             />
           </div>
 
           {/* Marque */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Marque Fabricant *
             </label>
             <input
               type="text"
               required
               value={formData.brand}
-              onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-              placeholder="ex: Ohaus, Sartorius, Memmert, Testo, Robolab"
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
+              onChange={(e) =>
+                setFormData({ ...formData, brand: e.target.value })
+              }
+              placeholder="ex: Ohaus, Sartorius, Memmert, Testo"
+              className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
             />
           </div>
 
           {/* Catégorie */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Catégorie Principale *
             </label>
             <select
@@ -244,63 +297,57 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
                   optique: "Optique & Microscopie",
                   chimie: "Réactifs & Produits Chimiques",
                   consommables: "Consommables & Verrerie de Laboratoire",
-                  mobilier: "Mobilier & Hottes de Sécurité"
+                  mobilier: "Mobilier & Hottes de Sécurité",
                 };
                 setFormData({
                   ...formData,
                   category: val,
-                  categoryLabel: catMap[val] || val
+                  categoryLabel: catMap[val] || val,
                 });
               }}
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
+              className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
             >
-              <option value="balances">Balances & Pesage de Précision</option>
-              <option value="appareils">Instruments & Appareils de Mesure</option>
-              <option value="optique">Optique & Microscopie</option>
-              <option value="chimie">Réactifs & Produits Chimiques</option>
-              <option value="consommables">Consommables & Verrerie</option>
-              <option value="mobilier">Mobilier & Hottes</option>
+              <option value="balances">Balances &amp; Pesage de Précision</option>
+              <option value="appareils">
+                Instruments &amp; Appareils de Mesure
+              </option>
+              <option value="optique">Optique &amp; Microscopie</option>
+              <option value="chimie">Réactifs &amp; Produits Chimiques</option>
+              <option value="consommables">
+                Consommables &amp; Verrerie
+              </option>
+              <option value="mobilier">Mobilier &amp; Hottes</option>
             </select>
-          </div>
-
-          {/* Sous-catégorie */}
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              Sous-catégorie (Précision)
-            </label>
-            <input
-              type="text"
-              value={formData.subcategory || ""}
-              onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
-              placeholder="ex: Balances Analytiques (0.1 mg)"
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-            />
           </div>
 
           {/* Prix */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Prix (MAD HT ou &quot;Sur devis&quot;)
             </label>
             <input
               type="text"
               value={formData.price || ""}
-              onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, price: e.target.value })
+              }
               placeholder='ex: 18 500 DH HT ou "Sur devis"'
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white font-mono focus:ring-2 focus:ring-lime-500 focus:outline-none"
+              className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
             />
           </div>
 
           {/* Stock & Popular Toggles */}
-          <div className="flex flex-col justify-end space-y-3">
+          <div className="md:col-span-2 flex flex-wrap items-center gap-6 pt-1">
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={formData.inStock !== false}
-                onChange={(e) => setFormData({ ...formData, inStock: e.target.checked })}
-                className="w-4 h-4 accent-lime-500 rounded"
+                onChange={(e) =>
+                  setFormData({ ...formData, inStock: e.target.checked })
+                }
+                className="w-4 h-4 accent-[#4D7C0F] rounded"
               />
-              <span className="text-xs font-bold text-white">
+              <span className="text-xs font-bold text-slate-800">
                 Produit En Stock (Expédition 24/48h)
               </span>
             </label>
@@ -309,24 +356,26 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
               <input
                 type="checkbox"
                 checked={Boolean(formData.isPopular)}
-                onChange={(e) => setFormData({ ...formData, isPopular: e.target.checked })}
-                className="w-4 h-4 accent-lime-500 rounded"
+                onChange={(e) =>
+                  setFormData({ ...formData, isPopular: e.target.checked })
+                }
+                className="w-4 h-4 accent-[#4D7C0F] rounded"
               />
-              <span className="text-xs font-bold text-slate-300">
-                Mettre en avant sur la page d&apos;accueil (Populaire)
+              <span className="text-xs font-semibold text-slate-600">
+                Mettre en avant sur l&apos;accueil (Populaire)
               </span>
             </label>
           </div>
         </div>
 
         {/* Photo Upload Section */}
-        <div className="space-y-3 pt-4 border-t border-slate-850">
-          <label className="block text-xs font-bold text-slate-300">
+        <div className="space-y-3 pt-4 border-t border-slate-200/80">
+          <label className="block text-xs font-bold text-slate-700">
             Photo de l&apos;Équipement
           </label>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-            <div className="relative w-28 h-28 rounded-2xl bg-slate-900 border border-slate-750 overflow-hidden shrink-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <div className="relative w-24 h-24 rounded-2xl bg-white border border-slate-200 overflow-hidden shrink-0">
               {formData.image ? (
                 <Image
                   src={formData.image}
@@ -336,18 +385,22 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
                   className="object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 gap-1 text-[10px]">
-                  <ImageIcon className="w-6 h-6" />
+                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 text-[10px]">
+                  <ImageIcon className="w-5 h-5" />
                   <span>Aucune photo</span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-3 flex-1">
+            <div className="space-y-2.5 flex-1 w-full">
               <div className="flex flex-wrap items-center gap-3">
-                <label className="px-4 py-2.5 bg-slate-850 hover:bg-slate-800 text-white font-bold text-xs rounded-xl border border-slate-700 transition-colors flex items-center gap-2 cursor-pointer">
-                  <Upload className="w-4 h-4 text-lime-400" />
-                  <span>{uploadingImage ? "Upload en cours..." : "Choisir une Photo depuis mon PC"}</span>
+                <label className="px-4 py-2 bg-white hover:bg-[#E7EFE0] text-slate-800 hover:text-[#3F6212] font-bold text-xs rounded-xl border border-slate-300 hover:border-[#C8DAB8] transition-colors flex items-center gap-2 cursor-pointer">
+                  <Upload className="w-4 h-4 text-[#4D7C0F]" />
+                  <span>
+                    {uploadingImage
+                      ? "Upload en cours..."
+                      : "Choisir une Photo"}
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
@@ -361,120 +414,185 @@ export default function ProductForm({ initialProduct, isEdit = false }: ProductF
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, image: "" })}
-                    className="text-xs text-red-400 hover:underline"
+                    className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
                   >
                     Supprimer la photo
                   </button>
                 )}
               </div>
 
-              <div>
-                <span className="text-[11px] text-slate-400 block mb-1">
-                  Ou saisir une URL directe d&apos;image :
-                </span>
-                <input
-                  type="text"
-                  value={formData.image || ""}
-                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full text-xs p-2.5 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-                />
-              </div>
+              <input
+                type="text"
+                value={formData.image || ""}
+                onChange={(e) =>
+                  setFormData({ ...formData, image: e.target.value })
+                }
+                placeholder="Ou coller une URL directe d'image (https://...)"
+                className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+              />
             </div>
-          </div>
-        </div>
-
-        {/* Descriptions */}
-        <div className="space-y-4 pt-4 border-t border-slate-850">
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              Description Courte (Aperçu fiche & catalogue)
-            </label>
-            <input
-              type="text"
-              value={formData.shortDescription || ""}
-              onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
-              placeholder="ex: Balance analytique 220g / 0.1mg avec cage de pesée en verre"
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              Description Détaillée
-            </label>
-            <textarea
-              rows={4}
-              value={formData.description || ""}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Description technique complète, fonctionnement, avantages..."
-              className="w-full text-xs p-3 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Specifications Table */}
-        <div className="space-y-3 pt-4 border-t border-slate-850">
-          <div className="flex items-center justify-between">
-            <label className="block text-xs font-bold text-slate-300">
-              Spécifications Techniques (Tableau Dynamique)
-            </label>
-            <button
-              type="button"
-              onClick={handleAddSpec}
-              className="px-3 py-1.5 bg-slate-850 hover:bg-slate-800 text-lime-400 font-bold text-xs rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Ajouter une ligne</span>
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            {(formData.specifications || []).map((spec, idx) => (
-              <div key={idx} className="flex items-center gap-3">
-                <input
-                  type="text"
-                  value={spec.name}
-                  onChange={(e) => handleUpdateSpec(idx, "name", e.target.value)}
-                  placeholder="Paramètre (ex: Précision)"
-                  className="w-1/2 text-xs p-2.5 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={spec.value}
-                  onChange={(e) => handleUpdateSpec(idx, "value", e.target.value)}
-                  placeholder="Valeur (ex: 0.1 mg)"
-                  className="w-1/2 text-xs p-2.5 bg-slate-900 border border-slate-750 rounded-xl text-white focus:ring-2 focus:ring-lime-500 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSpec(idx)}
-                  className="p-2 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors shrink-0 cursor-pointer"
-                  title="Supprimer la ligne"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
           </div>
         </div>
       </div>
 
-      {/* Submit button footer */}
-      <div className="flex items-center justify-end gap-3 pt-2">
-        <Link
-          href="/admin/products"
-          className="px-5 py-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition-colors"
+      {/* CARD 2 : COLLAPSIBLE ADVANCED DETAILS */}
+      <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-2xs overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-white transition-colors cursor-pointer"
         >
-          Annuler
-        </Link>
+          <div>
+            <h3 className="text-sm font-black text-slate-900">
+              Détails Techniques &amp; Descriptions (Optionnel)
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Sous-catégorie, descriptions et tableau de spécifications.
+            </p>
+          </div>
+          <span className="p-1.5 rounded-lg bg-slate-200/70 text-slate-600">
+            {showAdvanced ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
+          </span>
+        </button>
+
+        {showAdvanced && (
+          <div className="p-6 pt-2 space-y-5 border-t border-slate-200/80">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Sous-catégorie (Précision)
+              </label>
+              <input
+                type="text"
+                value={formData.subcategory || ""}
+                onChange={(e) =>
+                  setFormData({ ...formData, subcategory: e.target.value })
+                }
+                placeholder="ex: Balances Analytiques (0.1 mg)"
+                className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Description Courte (Aperçu fiche &amp; catalogue)
+              </label>
+              <input
+                type="text"
+                value={formData.shortDescription || ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    shortDescription: e.target.value,
+                  })
+                }
+                placeholder="ex: Balance analytique 220g / 0.1mg avec cage de pesée en verre"
+                className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Description Détaillée
+              </label>
+              <textarea
+                rows={4}
+                value={formData.description || ""}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                placeholder="Description technique complète, fonctionnement, avantages..."
+                className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+              />
+            </div>
+
+            {/* Specifications Table */}
+            <div className="space-y-3 pt-2 border-t border-slate-200/80">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700">
+                  Spécifications Techniques
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddSpec}
+                  className="px-3 py-1.5 bg-[#E7EFE0] hover:bg-[#dce8d1] text-[#3F6212] font-bold text-xs rounded-lg border border-[#C8DAB8] flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Ajouter une ligne</span>
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {(formData.specifications || []).map((spec, idx) => (
+                  <div key={idx} className="flex items-center gap-2.5">
+                    <input
+                      type="text"
+                      value={spec.name}
+                      onChange={(e) =>
+                        handleUpdateSpec(idx, "name", e.target.value)
+                      }
+                      placeholder="Paramètre (ex: Précision)"
+                      className="w-1/2 text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={spec.value}
+                      onChange={(e) =>
+                        handleUpdateSpec(idx, "value", e.target.value)
+                      }
+                      placeholder="Valeur (ex: 0.1 mg)"
+                      className="w-1/2 text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSpec(idx)}
+                      className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0 cursor-pointer"
+                      title="Supprimer la ligne"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Sticky Bottom Save Bar */}
+      <div className="sticky bottom-0 z-20 flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-300/80 shadow-lg">
+        {onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            Fermer
+          </button>
+        ) : (
+          <Link
+            href="/admin/products"
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+          >
+            Annuler
+          </Link>
+        )}
         <button
           type="submit"
           disabled={submitting}
-          className="px-8 py-3 bg-lime-500 hover:bg-lime-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-lime-500/10 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          className="px-6 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-bold text-xs rounded-full shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
-          <span>{submitting ? "Enregistrement..." : isEdit ? "Enregistrer les Modifications" : "Créer le Produit"}</span>
+          <span>
+            {submitting
+              ? "Enregistrement..."
+              : isEdit
+              ? "Enregistrer les Modifications"
+              : "Créer & Publier le Produit"}
+          </span>
         </button>
       </div>
     </form>
