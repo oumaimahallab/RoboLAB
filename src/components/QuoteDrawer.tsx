@@ -711,27 +711,15 @@ export default function QuoteDrawer() {
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrintPdfSummary}
-                  className="py-2.5 px-3 bg-white hover:bg-[#E7EFE0]/60 text-slate-700 hover:text-[#3F6212] border border-slate-300/80 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  title="Télécharger ou imprimer un récapitulatif PDF ROBOLAB"
-                >
-                  <Printer className="w-3.5 h-3.5 text-[#4D7C0F]" />
-                  <span>Récapitulatif PDF</span>
-                </button>
-
-                <a
-                  href={generateWhatsAppUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="py-2.5 px-3 bg-[#E7EFE0] hover:bg-[#d8e8c8] text-[#3F6212] border border-[#C8DAB8] rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </a>
-              </div>
+              <a
+                href={generateWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 bg-[#E7EFE0] hover:bg-[#d8e8c8] text-[#3F6212] border border-[#C8DAB8] rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Envoyer par WhatsApp</span>
+              </a>
 
               <p className="text-[11px] text-center text-slate-500 pt-1">
                 ✓ Devis gratuit sous 24h • Option Cahier des charges PDF / Excel

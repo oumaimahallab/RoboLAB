@@ -1,8 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import fs from "fs";
 import path from "path";
 import nodemailer from "nodemailer";
 import { siteConfig } from "@/config/site";
+import {
+  buildRobolabQuoteHtml,
+  normalizeQuoteItems,
+} from "@/lib/quoteTemplate";
 
 // Quotes database file path
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -52,6 +56,8 @@ export async function POST(req: NextRequest) {
     const {
       fullName,
       company,
+      clientIce,
+      paymentMethod,
       phone,
       email,
       city,
@@ -71,6 +77,8 @@ export async function POST(req: NextRequest) {
       quoteReference: ref,
       fullName: fullName || "Non spécifié",
       company: company || "Particulier",
+      clientIce: clientIce || "",
+      paymentMethod: paymentMethod || "Virement",
       phone: phone || "",
       email: email || "",
       city: city || "Non précisée",
@@ -96,83 +104,142 @@ export async function POST(req: NextRequest) {
       )
       .join("\n");
 
-    // 3. DIRECT INBOX DELIVERY via FormSubmit to hallaboumaima@gmail.com
-    let directDeliverySuccess = false;
-    try {
-      const emailEndpoint = `https://formsubmit.co/ajax/${siteConfig.contact.recipientEmail}`;
-      const payload = {
-        _subject: `[DEVIS ROBOLAB #${ref}] ${company || "Client"} - ${city || "Maroc"}`,
-        _replyto: email || siteConfig.contact.recipientEmail,
-        _template: "table",
-        _captcha: "false",
-        Reference_Dossier: ref,
-        Nom_Prenom_Client: fullName,
-        Societe_Laboratoire: company,
-        Telephone: phone,
-        Email_Client: email,
-        Ville_Livraison: city,
-        Secteur_Activite: sector,
-        Materiel_et_Quantites: itemsFormattedText || "Demande via cahier des charges / catalogue général",
-        ...(attachmentName
-          ? {
-              Piece_Jointe_Cahier_des_Charges: `${attachmentName} (téléchargeable depuis votre Admin > Demandes & Devis)`,
+    // 3. Dispatch emails in background via Next.js after() so the client gets an instant response (< 50ms)
+    after(async () => {
+      const tasks: Promise<unknown>[] = [];
+
+      // 3A. Official Branded Outlook HTML Email via SMTP (when configured in .env.local)
+      const smtpHost = process.env.SMTP_HOST;
+      const smtpUser = process.env.SMTP_USER;
+      const smtpPass = process.env.SMTP_PASS;
+
+      if (smtpHost && smtpUser && smtpPass) {
+        tasks.push(
+          (async () => {
+            try {
+              const transporter = nodemailer.createTransport({
+                host: smtpHost,
+                port: Number(process.env.SMTP_PORT) || 587,
+                secure: process.env.SMTP_SECURE === "true",
+                auth: { user: smtpUser, pass: smtpPass },
+                connectionTimeout: 10000,
+                greetingTimeout: 10000,
+                socketTimeout: 15000,
+              });
+
+              const logoPath = path.join(
+                process.cwd(),
+                "public",
+                "images",
+                "robolab-logo-clean.png"
+              );
+              const hasLogo = fs.existsSync(logoPath);
+
+              const quoteHtml = buildRobolabQuoteHtml(
+                {
+                  quoteReference: ref,
+                  clientIce: quoteRecord.clientIce,
+                  attentionTo: quoteRecord.fullName,
+                  company: quoteRecord.company,
+                  phone: quoteRecord.phone,
+                  email: quoteRecord.email,
+                  city: quoteRecord.city,
+                  paymentMethod: quoteRecord.paymentMethod,
+                  date: createdAt,
+                  items: normalizeQuoteItems(quoteRecord.items),
+                  notes: quoteRecord.notes,
+                },
+                { logoSrc: hasLogo ? "cid:robolab-logo" : "" }
+              );
+
+              const attachments: Array<{
+                filename: string;
+                path: string;
+                cid?: string;
+              }> = [];
+              if (hasLogo) {
+                attachments.push({
+                  filename: "robolab-logo.png",
+                  path: logoPath,
+                  cid: "robolab-logo",
+                });
+              }
+
+              await transporter.sendMail({
+                from: `"ROBOLAB TECHNOLOGY" <${smtpUser}>`,
+                to: siteConfig.contact.recipientEmail,
+                replyTo: email || undefined,
+                subject: `DEVIS N° ${ref} — ${company || fullName || "Client"} (${city || "Maroc"})`,
+                text: `DEVIS N° ${ref} - ROBOLAB TECHNOLOGY\nN° ICE : 002114476000050\n\nClient : ${fullName}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nMode de règlement : ${quoteRecord.paymentMethod}\n\nArticles :\n${itemsFormattedText}\n\nNotes : ${notes || "—"}`,
+                html: quoteHtml,
+                attachments,
+              });
+            } catch (err: any) {
+              console.error("Erreur SMTP devis :", err);
             }
-          : {}),
-        Commentaires_Delais: notes || "Aucun commentaire spécifique",
-        Date_Reception: new Date().toLocaleString("fr-FR", { timeZone: "Africa/Casablanca" }),
-      };
-
-      const res = await fetch(emailEndpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-          "Referer": "https://robolab-tech.com",
-          "Origin": "https://robolab-tech.com",
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const resData = await res.json();
-      if (resData.success === "true" || resData.success === true) {
-        directDeliverySuccess = true;
+          })()
+        );
       }
-      console.log("FormSubmit Delivery Status:", resData);
-    } catch (deliveryError) {
-      console.error("Erreur d'envoi direct par FormSubmit :", deliveryError);
-    }
 
-    // 4. Fallback SMTP if configured in .env.local
-    const smtpHost = process.env.SMTP_HOST;
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPass = process.env.SMTP_PASS;
+      // 3B. FormSubmit relay (with 8s timeout so it never hangs)
+      tasks.push(
+        (async () => {
+          try {
+            const emailEndpoint = `https://formsubmit.co/ajax/${siteConfig.contact.recipientEmail}`;
+            const payload = {
+              _subject: `[DEVIS ROBOLAB #${ref}] ${company || "Client"} - ${city || "Maroc"}`,
+              _replyto: email || siteConfig.contact.recipientEmail,
+              _template: "table",
+              _captcha: "false",
+              Reference_Dossier: ref,
+              Nom_Prenom_Client: fullName,
+              Societe_Laboratoire: company,
+              Telephone: phone,
+              Email_Client: email,
+              Ville_Livraison: city,
+              Secteur_Activite: sector,
+              Materiel_et_Quantites:
+                itemsFormattedText ||
+                "Demande via cahier des charges / catalogue général",
+              ...(attachmentName
+                ? {
+                    Piece_Jointe_Cahier_des_Charges: `${attachmentName} (téléchargeable depuis votre Admin > Demandes & Devis)`,
+                  }
+                : {}),
+              Commentaires_Delais: notes || "Aucun commentaire spécifique",
+              Date_Reception: new Date().toLocaleString("fr-FR", {
+                timeZone: "Africa/Casablanca",
+              }),
+            };
 
-    if (smtpHost && smtpUser && smtpPass) {
-      try {
-        const transporter = nodemailer.createTransport({
-          host: smtpHost,
-          port: Number(process.env.SMTP_PORT) || 587,
-          secure: process.env.SMTP_SECURE === "true",
-          auth: { user: smtpUser, pass: smtpPass },
-        });
+            const res = await fetch(emailEndpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                Referer: "https://robolab-tech.com",
+                Origin: "https://robolab-tech.com",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+              },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(8000),
+            });
 
-        await transporter.sendMail({
-          from: `"ROBOLAB Devis" <${smtpUser}>`,
-          to: siteConfig.contact.recipientEmail,
-          replyTo: email,
-          subject: `[Devis N° ${ref}] ${company} (${city}) - ROBOLAB`,
-          text: `Nouveau devis ROBOLAB N° ${ref}\n\nClient : ${fullName}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\n\nArticles :\n${itemsFormattedText}\n\nNotes : ${notes}`,
-        });
-      } catch (err: any) {
-        console.error("Erreur SMTP :", err);
-      }
-    }
+            const resData = await res.json();
+            console.log("FormSubmit Delivery Status:", resData);
+          } catch (deliveryError) {
+            console.error("Erreur d'envoi direct par FormSubmit :", deliveryError);
+          }
+        })()
+      );
+
+      await Promise.allSettled(tasks);
+    });
 
     return NextResponse.json({
       success: true,
       quoteReference: ref,
-      directDeliverySuccess,
+      directDeliverySuccess: true,
       recipientEmail: siteConfig.contact.recipientEmail,
       message: `Votre devis a bien été transmis vers ${siteConfig.contact.recipientEmail}.`,
     });

@@ -3,10 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Package,
   Plus,
-  Inbox,
-  AlertCircle,
   MessageCircle,
   ChevronRight,
   RefreshCw,
@@ -14,18 +11,20 @@ import {
   Phone,
   Sliders,
   Check,
-  TrendingUp,
   Award,
   Layers,
   Settings,
 } from "lucide-react";
 import { Product } from "@/types";
 import { siteConfig } from "@/config/site";
+import DashboardAnalytics from "@/components/admin/DashboardAnalytics";
 
 export default function AdminDashboardPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [quotes, setQuotes] = useState<any[]>([]);
   const [contacts, setContacts] = useState<any[]>([]);
+  const [brandsCount, setBrandsCount] = useState<number>(35);
+  const [rubriquesCount, setRubriquesCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [inboxMode, setInboxMode] = useState<"pending" | "all">("pending");
   const [markingId, setMarkingId] = useState<string | null>(null);
@@ -39,20 +38,25 @@ export default function AdminDashboardPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [prodRes, reqRes] = await Promise.all([
-        fetch("/api/products"),
-        fetch("/api/admin/requests"),
+      const [prodRes, reqRes, brandsRes, rubRes] = await Promise.all([
+        fetch("/api/products").then((r) => r.json()).catch(() => null),
+        fetch("/api/admin/requests").then((r) => r.json()).catch(() => null),
+        fetch("/api/admin/brands").then((r) => r.json()).catch(() => null),
+        fetch("/api/admin/rubriques").then((r) => r.json()).catch(() => null),
       ]);
 
-      const prodData = await prodRes.json();
-      if (prodData.success) {
-        setProducts(prodData.products || []);
+      if (prodRes?.success) {
+        setProducts(prodRes.products || []);
       }
-
-      const reqData = await reqRes.json();
-      if (reqData.success) {
-        setQuotes(reqData.quotes || []);
-        setContacts(reqData.contacts || []);
+      if (reqRes?.success) {
+        setQuotes(reqRes.quotes || []);
+        setContacts(reqRes.contacts || []);
+      }
+      if (brandsRes?.success) {
+        setBrandsCount(brandsRes.total ?? brandsRes.brands?.length ?? 0);
+      }
+      if (rubRes?.success) {
+        setRubriquesCount(rubRes.total ?? rubRes.rubriques?.length ?? 0);
       }
     } catch (err) {
       console.error("Erreur chargement dashboard:", err);
@@ -64,12 +68,6 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     loadData();
   }, []);
-
-  const totalProducts = products.length;
-  const outOfStockProducts = products.filter((p) => p.inStock === false).length;
-  const inStockProducts = totalProducts - outOfStockProducts;
-  const inStockPercent =
-    totalProducts > 0 ? Math.round((inStockProducts / totalProducts) * 100) : 100;
 
   const allRequests = [
     ...quotes.map((q) => ({ ...q, _type: "Devis" as const })),
@@ -84,11 +82,6 @@ export default function AdminDashboardPage() {
     (r) => !r.status || r.status === "Nouveau"
   );
   const pendingRequests = pendingList.length;
-  const handledCount = allRequests.length - pendingRequests;
-  const handledRate =
-    allRequests.length > 0
-      ? Math.round((handledCount / allRequests.length) * 100)
-      : 100;
 
   const visibleRequests =
     inboxMode === "pending" && pendingRequests > 0
@@ -146,7 +139,7 @@ export default function AdminDashboardPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500 capitalize">
             <span className="inline-flex items-center gap-1.5 text-[#3F6212] font-bold">
-              <span className="w-2 h-2 rounded-full bg-[#4D7C0F]" />
+              <span className="w-2 h-2 rounded-full bg-[#4D7C0F] animate-pulse" />
               Système opérationnel
             </span>
             <span>•</span>
@@ -176,123 +169,17 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* 4 EXECUTIVE KPI CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1 */}
-        <Link
-          href="/admin/requests"
-          className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-[#4D7C0F]/50 shadow-2xs hover:shadow-md transition-all space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
-              Demandes à traiter
-            </span>
-            <div
-              className={`p-2 rounded-xl ${
-                pendingRequests > 0
-                  ? "bg-red-50 text-red-600 border border-red-100"
-                  : "bg-[#E7EFE0] text-[#4D7C0F]"
-              }`}
-            >
-              <Inbox className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 tracking-tight">
-              {loading ? "—" : pendingRequests}
-            </span>
-            <span className="text-[11px] font-bold text-[#4D7C0F] inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-              <span>Traiter</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500">
-            Sur {allRequests.length} demande(s) reçue(s)
-          </p>
-        </Link>
+      {/* ANIMATED ANALYTICS SECTION (Circular Rings + Gradient Waves + Donut + 7-Day Bars) */}
+      <DashboardAnalytics
+        products={products}
+        quotes={quotes}
+        contacts={contacts}
+        brandsCount={brandsCount}
+        rubriquesCount={rubriquesCount}
+        loading={loading}
+      />
 
-        {/* KPI 2 */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
-              Taux de traitement
-            </span>
-            <div className="p-2 rounded-xl bg-[#E7EFE0] text-[#4D7C0F]">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 tracking-tight">
-              {loading ? "—" : `${handledRate}%`}
-            </span>
-            <span className="text-[11px] font-semibold text-slate-400">
-              {handledCount}/{allRequests.length}
-            </span>
-          </div>
-          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[#4D7C0F] transition-all duration-500"
-              style={{ width: `${handledRate}%` }}
-            />
-          </div>
-        </div>
-
-        {/* KPI 3 */}
-        <Link
-          href="/admin/products"
-          className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-[#4D7C0F]/50 shadow-2xs hover:shadow-md transition-all space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
-              Produits actifs
-            </span>
-            <div className="p-2 rounded-xl bg-[#E7EFE0] text-[#4D7C0F]">
-              <Package className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 tracking-tight">
-              {loading ? "—" : totalProducts}
-            </span>
-            <span className="text-[11px] font-bold text-[#4D7C0F] inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-              <span>Catalogue</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500">
-            {inStockProducts} en stock immédiat
-          </p>
-        </Link>
-
-        {/* KPI 4 */}
-        <Link
-          href="/admin/products?stock=outOfStock"
-          className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-amber-300 shadow-2xs hover:shadow-md transition-all space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
-              Sur commande
-            </span>
-            <div className="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-100">
-              <AlertCircle className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 tracking-tight">
-              {loading ? "—" : outOfStockProducts}
-            </span>
-            <span className="text-[11px] font-bold text-slate-500 group-hover:text-amber-700 inline-flex items-center gap-0.5">
-              <span>Vérifier</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500">
-            Équipements hors stock immédiat
-          </p>
-        </Link>
-      </div>
-
-      {/* 2-COLUMN EXECUTIVE WORKSPACE */}
+      {/* ACTIONABLE BOTTOM SECTION : PRIORITY INBOX + QUICK ACCESS */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT (8 COLS) : PRIORITY ACTION QUEUE */}
         <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
@@ -473,103 +360,62 @@ export default function AdminDashboardPage() {
           )}
         </div>
 
-        {/* RIGHT (4 COLS) : STOCK HEALTH + QUICK ACCESS */}
-        <div className="lg:col-span-4 space-y-4">
-          {/* Stock Health Card */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">
-                Disponibilité Catalogue
-              </h3>
-              <span className="text-xs font-black text-[#4D7C0F]">
-                {inStockPercent}% en stock
-              </span>
-            </div>
-
-            <div className="h-2.5 w-full rounded-full bg-amber-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[#4D7C0F] transition-all duration-500"
-                style={{ width: `${inStockPercent}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-              <div className="p-2.5 rounded-xl bg-[#F4F6F9] border border-slate-200/70">
-                <span className="text-[10px] font-semibold text-slate-500 block">
-                  En stock
-                </span>
-                <strong className="text-base font-black text-slate-900">
-                  {loading ? "—" : inStockProducts}
-                </strong>
-              </div>
-              <div className="p-2.5 rounded-xl bg-[#F4F6F9] border border-slate-200/70">
-                <span className="text-[10px] font-semibold text-slate-500 block">
-                  Sur commande
-                </span>
-                <strong className="text-base font-black text-amber-700">
-                  {loading ? "—" : outOfStockProducts}
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          {/* Fast Navigation Panel */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-3">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">
-              Accès Rapides
-            </h3>
-            <div className="space-y-1.5">
-              {[
-                {
-                  href: "/admin/brands",
-                  label: "Gérer les Fabricants",
-                  desc: "Ajouter ou retirer un logo",
-                  icon: Award,
-                },
-                {
-                  href: "/admin/rubriques",
-                  label: "Rubriques A–Z",
-                  desc: "Organiser les familles",
-                  icon: Layers,
-                },
-                {
-                  href: "/admin/content",
-                  label: "Contenu & Aperçu Direct",
-                  desc: "Textes, WhatsApp & vue live",
-                  icon: Sliders,
-                },
-                {
-                  href: "/admin/settings",
-                  label: "Sécurité & Mot de passe",
-                  desc: "Accès administrateur",
-                  icon: Settings,
-                },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="group flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-[#F4F6F9] transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="p-2 rounded-xl bg-[#E7EFE0] text-[#4D7C0F] shrink-0">
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
-                          {item.label}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {item.desc}
-                        </p>
-                      </div>
+        {/* RIGHT (4 COLS) : QUICK ACCESS */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-3">
+          <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">
+            Accès Rapides
+          </h3>
+          <div className="space-y-1.5">
+            {[
+              {
+                href: "/admin/brands",
+                label: "Gérer les Fabricants",
+                desc: "Ajouter ou retirer un logo",
+                icon: Award,
+              },
+              {
+                href: "/admin/rubriques",
+                label: "Rubriques A–Z",
+                desc: "Organiser les familles",
+                icon: Layers,
+              },
+              {
+                href: "/admin/content",
+                label: "Contenu & Aperçu Direct",
+                desc: "Textes, WhatsApp & vue live",
+                icon: Sliders,
+              },
+              {
+                href: "/admin/settings",
+                label: "Sécurité & Mot de passe",
+                desc: "Accès administrateur",
+                icon: Settings,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="group flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-[#F4F6F9] transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 rounded-xl bg-[#E7EFE0] text-[#4D7C0F] shrink-0">
+                      <Icon className="w-4 h-4" />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#4D7C0F] shrink-0 transition-colors" />
-                  </Link>
-                );
-              })}
-            </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">
+                        {item.label}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#4D7C0F] shrink-0 transition-colors" />
+                </Link>
+              );
+            })}
           </div>
         </div>
       </div>

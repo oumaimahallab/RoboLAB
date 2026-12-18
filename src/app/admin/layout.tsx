@@ -263,9 +263,9 @@ export default function AdminLayout({
         />
       )}
 
-      {/* EXECUTIVE DARK SLATE SIDEBAR (Stripe / Linear Style) */}
+      {/* EXECUTIVE DARK SLATE SIDEBAR (Stripe / Linear Style — Fixed/Sticky Full Viewport) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0B1220] text-slate-300 border-r border-slate-800/80 flex flex-col justify-between transition-transform duration-200 md:static md:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0B1220] text-slate-300 border-r border-slate-800/80 flex flex-col justify-between transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 shrink-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >

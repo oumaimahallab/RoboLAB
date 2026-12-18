@@ -18,7 +18,12 @@ import {
   AlertTriangle,
   Zap,
   CheckCircle2,
+  Printer,
 } from "lucide-react";
+import {
+  buildRobolabQuoteHtml,
+  normalizeQuoteItems,
+} from "@/lib/quoteTemplate";
 
 const QUICK_REPLIES = [
   {
@@ -224,6 +229,37 @@ export default function AdminRequestsPage() {
     return formattedPhone
       ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/212679706224?text=${encodeURIComponent(msg)}`;
+  };
+
+  const handleOpenOfficialQuote = (item: any) => {
+    const html = buildRobolabQuoteHtml(
+      {
+        quoteReference: item.quoteReference || item.id || "RB-DEV",
+        clientIce: item.clientIce || "",
+        attentionTo: item.fullName || "Service achat",
+        company: item.company || "",
+        phone: item.phone || "",
+        email: item.email || "",
+        city: item.city || "",
+        paymentMethod: item.paymentMethod || "Virement",
+        date: item.createdAt || new Date(),
+        items: normalizeQuoteItems(item.items || []),
+        notes: item.notes || "",
+      },
+      { logoSrc: "/images/robolab-logo-clean.png", forPrint: true }
+    );
+
+    const win = window.open("", "_blank", "width=900,height=1050");
+    if (!win) {
+      alert("Veuillez autoriser l'ouverture de la fenêtre pour imprimer le devis.");
+      return;
+    }
+    const toolbar = `<div class="no-print" style="max-width:780px;margin:0 auto 12px auto;display:flex;justify-content:flex-end;gap:8px;font-family:sans-serif;">
+      <button onclick="window.print()" style="background:#4D7C0F;color:#fff;border:none;padding:9px 18px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;">Imprimer / Enregistrer en PDF</button>
+    </div>`;
+    win.document.open();
+    win.document.write(html.replace("<body", "<body").replace("<!-- TOP GREEN", toolbar + "<!-- TOP GREEN"));
+    win.document.close();
   };
 
   const handleExportCsv = () => {
@@ -645,6 +681,15 @@ export default function AdminRequestsPage() {
                     <MessageCircle className="w-4 h-4" />
                     <span>Ouvrir WhatsApp</span>
                   </a>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOfficialQuote(selectedItem)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0B1220] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#A3E635]" />
+                    <span>Devis Officiel (PDF)</span>
+                  </button>
 
                   {selectedItem.email && (
                     <a

@@ -52,19 +52,109 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] grid grid-cols-1 lg:grid-cols-12">
-      {/* LEFT EXECUTIVE BRAND PANEL */}
+    <div className="min-h-screen bg-[#F4F6F9] grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+      {/* Live Background Keyframes */}
+      <style jsx>{`
+        @keyframes orbFloatA {
+          0%, 100% {
+            transform: translate(0px, 0px) scale(1);
+          }
+          33% {
+            transform: translate(45px, -35px) scale(1.12);
+          }
+          66% {
+            transform: translate(-30px, 30px) scale(0.94);
+          }
+        }
+        @keyframes orbFloatB {
+          0%, 100% {
+            transform: translate(0px, 0px) scale(1);
+          }
+          33% {
+            transform: translate(-50px, 40px) scale(1.08);
+          }
+          66% {
+            transform: translate(35px, -25px) scale(0.92);
+          }
+        }
+        @keyframes kenBurns {
+          0%, 100% {
+            transform: scale(1) translate(0, 0);
+          }
+          50% {
+            transform: scale(1.08) translate(-1.5%, -1%);
+          }
+        }
+        @keyframes bubbleRise {
+          0% {
+            transform: translateY(20px) scale(0.7);
+            opacity: 0;
+          }
+          20% {
+            opacity: 0.55;
+          }
+          80% {
+            opacity: 0.35;
+          }
+          100% {
+            transform: translateY(-260px) scale(1.15);
+            opacity: 0;
+          }
+        }
+        @keyframes ringSpin {
+          from {
+            transform: rotate(0deg);
+          }
+          to {
+            transform: rotate(360deg);
+          }
+        }
+        .animate-orb-a {
+          animation: orbFloatA 12s ease-in-out infinite;
+        }
+        .animate-orb-b {
+          animation: orbFloatB 15s ease-in-out infinite;
+        }
+        .animate-ken-burns {
+          animation: kenBurns 22s ease-in-out infinite;
+        }
+        .animate-bubble-1 {
+          animation: bubbleRise 9s ease-in-out infinite;
+        }
+        .animate-bubble-2 {
+          animation: bubbleRise 13s ease-in-out 2.5s infinite;
+        }
+        .animate-bubble-3 {
+          animation: bubbleRise 11s ease-in-out 5s infinite;
+        }
+        .animate-ring-slow {
+          animation: ringSpin 38s linear infinite;
+        }
+      `}</style>
+
+      {/* LEFT EXECUTIVE BRAND PANEL (Living Lab Backdrop + Rising Particles) */}
       <div className="hidden lg:flex lg:col-span-5 relative bg-[#0B1220] text-white flex-col justify-between p-12 overflow-hidden">
-        {/* Subtle Lab Photo Backdrop */}
-        <Image
-          src="/images/robolab-labo-analytique.jpg"
-          alt="ROBOLAB TECHNOLOGY"
-          fill
-          unoptimized
-          priority
-          className="object-cover opacity-20"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#0B1220]/95 via-[#0B1220]/85 to-[#2C4A08]/40" />
+        {/* Slow Ken-Burns Lab Photo */}
+        <div className="pointer-events-none absolute inset-0 animate-ken-burns">
+          <Image
+            src="/images/robolab-labo-analytique.jpg"
+            alt="ROBOLAB TECHNOLOGY"
+            fill
+            unoptimized
+            priority
+            className="object-cover opacity-25"
+          />
+        </div>
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#0B1220]/92 via-[#0B1220]/80 to-[#2C4A08]/45" />
+
+        {/* Living Green Glow Orbs on Dark Panel */}
+        <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#84CC16]/20 blur-3xl animate-orb-a" />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/20 blur-3xl animate-orb-b" />
+
+        {/* Subtle Rising Lab Particles */}
+        <div className="pointer-events-none absolute bottom-12 left-16 w-2.5 h-2.5 rounded-full bg-[#A3E635]/60 animate-bubble-1" />
+        <div className="pointer-events-none absolute bottom-8 left-1/2 w-2 h-2 rounded-full bg-white/50 animate-bubble-2" />
+        <div className="pointer-events-none absolute bottom-16 right-20 w-3 h-3 rounded-full bg-[#84CC16]/45 animate-bubble-3" />
 
         {/* Top Logo Card */}
         <div className="relative z-10">
@@ -122,12 +212,28 @@ export default function AdminLoginPage() {
         </div>
       </div>
 
-      {/* RIGHT CLEAN LOGIN FORM */}
-      <div className="lg:col-span-7 flex flex-col justify-center items-center p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-7">
+      {/* RIGHT PANEL WITH LIVING ANIMATED AURORA + SCIENTIFIC GRID BACKGROUND */}
+      <div className="lg:col-span-7 relative flex flex-col justify-center items-center p-6 sm:p-10 overflow-hidden bg-gradient-to-br from-[#F4F7FA] via-[#EEF3F0] to-[#EAF1EC]">
+        {/* Crisp Subtle Scientific Dot Grid */}
+        <div
+          className="pointer-events-none absolute inset-0 opacity-60"
+          style={{
+            backgroundImage:
+              "radial-gradient(rgba(77, 124, 15, 0.16) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
+          }}
+        />
+
+        {/* Drifting Living Aurora Mesh Orbs */}
+        <div className="pointer-events-none absolute -top-24 -left-16 w-[360px] h-[360px] rounded-full bg-[#84CC16]/25 blur-3xl animate-orb-a" />
+        <div className="pointer-events-none absolute -bottom-28 -right-16 w-[400px] h-[400px] rounded-full bg-emerald-400/20 blur-3xl animate-orb-b" />
+        <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full border border-[#4D7C0F]/10 border-dashed animate-ring-slow" />
+        <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[360px] h-[360px] rounded-full border border-emerald-500/10" />
+
+        <div className="relative z-10 w-full max-w-md space-y-7">
           {/* Mobile-only Logo */}
           <div className="lg:hidden flex justify-center">
-            <div className="inline-flex items-center gap-2.5 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-xs">
+            <div className="inline-flex items-center gap-2.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl px-4 py-2.5 shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/robolab-logo-clean.png"
@@ -140,9 +246,13 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-900/5 p-7 sm:p-9 space-y-6">
+          <div className="bg-white/90 backdrop-blur-xl rounded-3xl border border-white/80 shadow-2xl shadow-slate-900/10 p-7 sm:p-9 space-y-6">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4D7C0F] uppercase tracking-wider">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#4D7C0F] opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#4D7C0F]" />
+                </span>
                 <Lock className="w-3.5 h-3.5" />
                 <span>Connexion sécurisée</span>
               </div>
@@ -175,7 +285,7 @@ export default function AdminLoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full text-sm p-3.5 pr-11 bg-[#F4F6F9] focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-all"
+                    className="w-full text-sm p-3.5 pr-11 bg-[#F4F6F9]/90 focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-all"
                   />
                   <button
                     type="button"
@@ -220,7 +330,7 @@ export default function AdminLoginPage() {
           <div className="text-center">
             <Link
               href="/"
-              className="text-xs text-slate-500 hover:text-slate-900 font-semibold transition-colors inline-flex items-center gap-1.5"
+              className="text-xs text-slate-600 hover:text-slate-900 font-semibold transition-colors inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Retour au site public ROBOLAB</span>

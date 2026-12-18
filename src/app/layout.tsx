@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   description:
     "Votre partenaire au Maroc en équipements de laboratoire, balances de précision, instruments de mesure, filtration, produits chimiques et aménagement de laboratoires.",
   icons: {
-    icon: "/images/robolab-logo-clean.png",
-    shortcut: "/images/robolab-logo-clean.png",
+    icon: "/robolab-icon.svg",
+    shortcut: "/robolab-icon.svg",
     apple: "/images/robolab-logo-clean.png",
   },
   keywords: [
