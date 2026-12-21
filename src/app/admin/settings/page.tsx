@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Info,
+  Download,
+  Database,
 } from "lucide-react";
 
 export default function AdminSettingsPage() {
@@ -15,6 +17,7 @@ export default function AdminSettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -49,9 +52,7 @@ export default function AdminSettingsPage() {
         setNewPassword("");
         setConfirmPassword("");
       } else {
-        setError(
-          data.error || "Erreur lors du changement de mot de passe."
-        );
+        setError(data.error || "Erreur lors du changement de mot de passe.");
       }
     } catch {
       setError("Erreur de connexion.");
@@ -60,8 +61,32 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const handleDownloadBackup = async () => {
+    setDownloadingBackup(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/backup");
+      if (!res.ok) {
+        setError("Impossible de générer la sauvegarde.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `robolab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setSuccess("Sauvegarde complète téléchargée avec succès !");
+    } catch {
+      setError("Erreur réseau lors du téléchargement de la sauvegarde.");
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
   return (
-    <div className="max-w-3xl space-y-7">
+    <div className="max-w-3xl space-y-6">
       {/* Page Header */}
       <div>
         <h1 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2.5">
@@ -69,14 +94,14 @@ export default function AdminSettingsPage() {
           <span>Paramètres &amp; Sécurité</span>
         </h1>
         <p className="text-xs text-slate-600 mt-1">
-          Gérez votre mot de passe administrateur et vérifiez l&apos;état du
-          système.
+          Gérez votre mot de passe administrateur, vos sauvegardes et l&apos;état
+          du système.
         </p>
       </div>
 
       {/* Change Password Card */}
-      <div className="bg-[#F8FAFC] p-6 md:p-8 rounded-3xl border border-slate-300/60 shadow-2xs space-y-6">
-        <div className="flex items-center gap-3 border-b border-slate-200/80 pb-4">
+      <div className="bg-white p-6 md:p-7 rounded-2xl border border-slate-200/80 shadow-2xs space-y-6">
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
           <div className="p-2.5 bg-[#E7EFE0] text-[#4D7C0F] rounded-xl border border-[#C8DAB8]">
             <Lock className="w-5 h-5" />
           </div>
@@ -116,7 +141,7 @@ export default function AdminSettingsPage() {
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Entrez votre mot de passe actuel"
-              className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+              className="w-full text-xs p-3 bg-[#F4F6F9] focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-colors"
             />
           </div>
 
@@ -131,7 +156,7 @@ export default function AdminSettingsPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Au moins 5 caractères"
-                className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                className="w-full text-xs p-3 bg-[#F4F6F9] focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-colors"
               />
             </div>
 
@@ -145,7 +170,7 @@ export default function AdminSettingsPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Répétez le mot de passe"
-                className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+                className="w-full text-xs p-3 bg-[#F4F6F9] focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-colors"
               />
             </div>
           </div>
@@ -153,7 +178,7 @@ export default function AdminSettingsPage() {
           <button
             type="submit"
             disabled={loading}
-            className="px-6 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-bold text-xs rounded-full shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="px-6 py-2.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Key className="w-4 h-4" />
             <span>
@@ -163,9 +188,39 @@ export default function AdminSettingsPage() {
         </form>
       </div>
 
+      {/* 1-Click Full Backup Card */}
+      <div className="bg-white p-6 md:p-7 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="p-2.5 bg-[#E7EFE0] text-[#4D7C0F] rounded-xl border border-[#C8DAB8] shrink-0">
+            <Database className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-black text-slate-900">
+              Sauvegarde Complète des Données (1 clic)
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Exportez en un seul fichier JSON tous vos produits, fabricants,
+              rubriques A–Z, devis, contacts et paramètres.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDownloadBackup}
+          disabled={downloadingBackup}
+          className="px-5 py-2.5 bg-[#0B1220] hover:bg-[#4D7C0F] text-white font-bold text-xs rounded-xl shadow-xs transition-colors inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
+        >
+          <Download className="w-4 h-4" />
+          <span>
+            {downloadingBackup ? "Export..." : "Télécharger Backup (.json)"}
+          </span>
+        </button>
+      </div>
+
       {/* System Information Card */}
-      <div className="bg-[#F8FAFC] p-6 md:p-8 rounded-3xl border border-slate-300/60 shadow-2xs space-y-4">
-        <div className="flex items-center gap-3 border-b border-slate-200/80 pb-4">
+      <div className="bg-white p-6 md:p-7 rounded-2xl border border-slate-200/80 shadow-2xs space-y-4">
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
           <div className="p-2.5 bg-slate-100 text-slate-700 rounded-xl border border-slate-200">
             <Info className="w-5 h-5" />
           </div>
@@ -180,7 +235,7 @@ export default function AdminSettingsPage() {
         </div>
 
         <div className="space-y-2 text-xs text-slate-700">
-          <div className="p-3 bg-white rounded-xl border border-slate-200 flex flex-wrap justify-between gap-2">
+          <div className="p-3 bg-[#F4F6F9] rounded-xl border border-slate-200/70 flex flex-wrap justify-between gap-2">
             <span className="text-slate-500 font-medium">
               Protection Serveur :
             </span>
@@ -188,7 +243,7 @@ export default function AdminSettingsPage() {
               Actif (Next.js Middleware + HMAC)
             </span>
           </div>
-          <div className="p-3 bg-white rounded-xl border border-slate-200 flex flex-wrap justify-between gap-2">
+          <div className="p-3 bg-[#F4F6F9] rounded-xl border border-slate-200/70 flex flex-wrap justify-between gap-2">
             <span className="text-slate-500 font-medium">
               Session Cookie :
             </span>
@@ -196,15 +251,15 @@ export default function AdminSettingsPage() {
               HttpOnly, Lax, Path: /
             </span>
           </div>
-          <div className="p-3 bg-white rounded-xl border border-slate-200 flex flex-wrap justify-between gap-2">
+          <div className="p-3 bg-[#F4F6F9] rounded-xl border border-slate-200/70 flex flex-wrap justify-between gap-2">
             <span className="text-slate-500 font-medium">
               Stockage Données :
             </span>
             <span className="font-mono text-slate-800">
-              data/products.json, data/quotes.json
+              data/products.json, brands.json, rubriques.json, quotes.json
             </span>
           </div>
-          <div className="p-3 bg-white rounded-xl border border-slate-200 flex flex-wrap justify-between gap-2">
+          <div className="p-3 bg-[#F4F6F9] rounded-xl border border-slate-200/70 flex flex-wrap justify-between gap-2">
             <span className="text-slate-500 font-medium">Dossier Photos :</span>
             <span className="font-mono text-slate-800">public/uploads/</span>
           </div>

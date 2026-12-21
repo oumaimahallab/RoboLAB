@@ -62,8 +62,8 @@ export default function HomePage() {
                 </h1>
 
                 {/* Crisp 2-Line Description */}
-                <p className="text-base sm:text-[18px] text-[#2B3E58] leading-relaxed max-w-md font-normal">
-                  Équipements scientifiques, métrologie de précision et réactifs analytiques.
+                <p className="text-base sm:text-[18px] text-[#2B3E58] leading-relaxed max-w-lg font-normal">
+                  Équipements scientifiques, métrologie de précision, réactifs analytiques et mobilier de laboratoire.
                 </p>
 
                 {/* Pure Corporate Leaf Green Pill CTA Button */}

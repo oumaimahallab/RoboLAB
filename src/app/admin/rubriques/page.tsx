@@ -270,7 +270,7 @@ export default function AdminRubriquesPage() {
   };
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       {/* Toast Notification */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-2xl bg-[#4D7C0F] text-white text-xs font-bold shadow-lg flex items-center gap-2">
@@ -280,7 +280,7 @@ export default function AdminRubriquesPage() {
       )}
 
       {/* Header */}
-      <div className="bg-[#F8FAFC] rounded-3xl p-6 border border-slate-300/60 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-widest text-[#4D7C0F]">
             Catalogue Public A–Z
@@ -305,7 +305,7 @@ export default function AdminRubriquesPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-[#F8FAFC] rounded-2xl p-4 border border-slate-300/60 shadow-2xs space-y-3">
+      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">
           {/* Search */}
           <div className="relative flex-1">

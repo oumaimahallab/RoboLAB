@@ -177,7 +177,7 @@ export default function AdminContentPage() {
           className={`space-y-6 ${showPreview ? "xl:col-span-6" : ""}`}
         >
           {/* Section 1: Coordonnées Officielles */}
-          <div className="bg-[#F8FAFC] p-6 rounded-3xl border border-slate-300/60 shadow-2xs space-y-5">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs space-y-5">
             <h2 className="text-sm font-black text-slate-900 border-b border-slate-200/80 pb-3 flex items-center gap-2">
               <Phone className="w-4 h-4 text-[#4D7C0F]" />
               <span>1. Coordonnées Officielles</span>
@@ -276,7 +276,7 @@ export default function AdminContentPage() {
           </div>
 
           {/* Section 2: Textes & Slogans Page d'Accueil */}
-          <div className="bg-[#F8FAFC] p-6 rounded-3xl border border-slate-300/60 shadow-2xs space-y-5">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs space-y-5">
             <h2 className="text-sm font-black text-slate-900 border-b border-slate-200/80 pb-3 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#4D7C0F]" />
               <span>2. Textes &amp; Chiffres Page d&apos;Accueil</span>
