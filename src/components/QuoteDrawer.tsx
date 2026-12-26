@@ -43,6 +43,7 @@ export default function QuoteDrawer() {
   const [formData, setFormData] = useState({
     fullName: "",
     company: "",
+    clientIce: "",
     phone: "",
     email: "",
     city: "Casablanca",
@@ -183,7 +184,7 @@ export default function QuoteDrawer() {
         <div class="info-row">
           <div class="client-boxes">
             <div class="box">
-              <div>ICE Client : </div>
+              <div>ICE Client : ${formData.clientIce || "—"}</div>
               <div>A l'attention de : ${clientAttention}</div>
             </div>
             <div class="box">Mode de règlement : Virement</div>
@@ -288,6 +289,7 @@ export default function QuoteDrawer() {
       msg += `   - Quantité : ${item.quantity}\n\n`;
     });
     if (formData.company) msg += `Société : ${formData.company}\n`;
+    if (formData.clientIce) msg += `ICE : ${formData.clientIce}\n`;
     if (formData.fullName) msg += `Contact : ${formData.fullName}\n`;
     if (formData.city) msg += `Ville : ${formData.city}\n`;
     msg += `Merci de m'envoyer votre meilleure offre de prix et délais de livraison.`;
@@ -308,6 +310,7 @@ export default function QuoteDrawer() {
         body: JSON.stringify({
           fullName: formData.fullName,
           company: formData.company,
+          clientIce: formData.clientIce,
           phone: formData.phone,
           email: formData.email,
           city: formData.city,
@@ -517,6 +520,19 @@ export default function QuoteDrawer() {
                     />
                     <Building2 className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    ICE Client (optionnel)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.clientIce}
+                    onChange={(e) => setFormData({ ...formData, clientIce: e.target.value })}
+                    placeholder="Ex: 001234567000089"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

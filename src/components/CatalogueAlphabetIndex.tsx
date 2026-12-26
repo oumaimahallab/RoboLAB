@@ -213,8 +213,6 @@ export default function CatalogueAlphabetIndex({
     const whatsappHref = `https://wa.me/${siteConfig.contact.whatsapp}?text=${encodeURIComponent(
       `Bonjour ROBOLAB, je souhaite obtenir un devis / des informations pour la gamme : ${activeRubrique.name}.`
     )}`;
-    const rubriqueQuoteProduct = buildQuoteProductFromRubrique(activeRubrique);
-    const isRubriqueInQuote = quoteItems.some((it) => it.product.id === rubriqueQuoteProduct.id);
 
     return (
       <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-xs p-6 md:p-10 space-y-8">
@@ -294,28 +292,6 @@ export default function CatalogueAlphabetIndex({
                   <ChevronUp className="w-4 h-4" />
                 ) : (
                   <ChevronDown className="w-4 h-4" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => addToQuote(rubriqueQuoteProduct, 1, undefined, false)}
-                className={`inline-flex items-center gap-2 px-5 py-3 rounded-full text-xs font-bold transition-all cursor-pointer border ${
-                  isRubriqueInQuote
-                    ? "bg-[#E7EFE0] border-[#C8DAB8] text-[#3F6212]"
-                    : "bg-white hover:bg-[#E7EFE0]/60 border-slate-300/80 hover:border-[#4D7C0F]/50 text-slate-800"
-                }`}
-              >
-                {isRubriqueInQuote ? (
-                  <>
-                    <Check className="w-4 h-4 text-[#4D7C0F]" />
-                    <span>Ajouté au devis</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-4 h-4 text-[#4D7C0F]" />
-                    <span>Ajouter au devis</span>
-                  </>
                 )}
               </button>
 
@@ -580,12 +556,9 @@ export default function CatalogueAlphabetIndex({
           </p>
         </div>
       ) : effectiveDisplayMode === "gallery" ? (
-        /* VISUAL GALLERY MODE — Modern Photo Cards with Instant "+ Devis" & "Voir plus" */
+        /* VISUAL GALLERY MODE — Modern Photo Cards with "Voir plus" */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {activeEntries.map((rubrique) => {
-            const rubQuoteProd = buildQuoteProductFromRubrique(rubrique);
-            const inQuote = quoteItems.some((it) => it.product.id === rubQuoteProd.id);
-
             return (
               <div
                 key={rubrique.id}
@@ -625,32 +598,6 @@ export default function CatalogueAlphabetIndex({
                       <span>Voir plus</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addToQuote(rubQuoteProd, 1, undefined, false);
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
-                        inQuote
-                          ? "bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]"
-                          : "bg-[#EEF2F6] hover:bg-[#4D7C0F] text-slate-700 hover:text-white"
-                      }`}
-                      title="Ajouter cette gamme au devis"
-                    >
-                      {inQuote ? (
-                        <>
-                          <Check className="w-3 h-3" />
-                          <span>Ajouté</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3 h-3" />
-                          <span>Devis</span>
-                        </>
-                      )}
-                    </button>
                   </div>
                 </div>
               </div>
@@ -739,7 +686,7 @@ export default function CatalogueAlphabetIndex({
             : `Lettre « ${selectedLetter} » : ${activeEntries.length} rubrique(s)`}
         </span>
         <span className="hidden sm:inline text-slate-400">
-          Cliquez sur une rubrique pour voir ses catégories ou l&apos;ajouter au devis
+          Cliquez sur une catégorie pour découvrir ses sous-catégories et les ajouter au devis
         </span>
       </div>
     </div>
