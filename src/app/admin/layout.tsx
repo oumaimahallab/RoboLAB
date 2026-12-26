@@ -22,6 +22,7 @@ import {
   ExternalLink,
   ChevronRight,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 
 type QuickProduct = {
@@ -137,7 +138,13 @@ export default function AdminLayout({
       name: "Catalogue",
       href: "/admin/rubriques",
       icon: Layers,
-      matchPaths: ["/admin/rubriques", "/admin/brands", "/admin/products"],
+      matchPaths: ["/admin/rubriques", "/admin/products"],
+    },
+    {
+      name: "Customisation",
+      href: "/admin/customisation",
+      icon: Sparkles,
+      matchPaths: ["/admin/customisation", "/admin/brands"],
     },
     {
       name: "Mon Site",
@@ -147,9 +154,8 @@ export default function AdminLayout({
     },
   ];
 
-  const isCatalogueSection =
-    pathname?.startsWith("/admin/products") ||
-    pathname?.startsWith("/admin/rubriques") ||
+  const isCustomisationSection =
+    pathname?.startsWith("/admin/customisation") ||
     pathname?.startsWith("/admin/brands");
 
   const isSiteSection =
@@ -160,8 +166,9 @@ export default function AdminLayout({
     if (pathname?.startsWith("/admin/requests")) return ["Admin", "Demandes & Devis"];
     if (pathname?.startsWith("/admin/products/create")) return ["Catalogue", "Nouveau Produit"];
     if (pathname?.startsWith("/admin/products")) return ["Catalogue", "Produits"];
-    if (pathname?.startsWith("/admin/rubriques")) return ["Catalogue", "Rubriques A–Z"];
-    if (pathname?.startsWith("/admin/brands")) return ["Catalogue", "Fabricants"];
+    if (pathname?.startsWith("/admin/rubriques")) return ["Catalogue", "Sous-catégories"];
+    if (pathname?.startsWith("/admin/brands")) return ["Customisation", "Fabricants"];
+    if (pathname?.startsWith("/admin/customisation")) return ["Customisation", "Familles & Catégories"];
     if (pathname?.startsWith("/admin/content")) return ["Mon Site", "Contenu & Aperçu"];
     if (pathname?.startsWith("/admin/settings")) return ["Mon Site", "Sécurité & Paramètres"];
     return ["Admin", "Tableau de bord"];
@@ -429,15 +436,15 @@ export default function AdminLayout({
         </header>
 
         {/* Contextual Sub-Tabs Bar */}
-        {isCatalogueSection && (
+        {isCustomisationSection && (
           <div className="bg-white border-b border-slate-200/80 px-4 sm:px-8">
             <div className="max-w-7xl mx-auto flex items-center gap-1 overflow-x-auto">
               {[
                 {
-                  href: "/admin/rubriques",
-                  label: "Rubriques A–Z",
-                  icon: Layers,
-                  active: pathname?.startsWith("/admin/rubriques"),
+                  href: "/admin/customisation",
+                  label: "Familles & Catégories",
+                  icon: Sparkles,
+                  active: pathname?.startsWith("/admin/customisation"),
                 },
                 {
                   href: "/admin/brands",

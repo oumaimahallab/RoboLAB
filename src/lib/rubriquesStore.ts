@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { CATALOGUE_RUBRIQUES, CatalogueRubrique } from "@/data/catalogueRubriques";
 import { CATEGORIES } from "@/data/products";
+import { getStoredCategories } from "./dataStore";
 import { ensureNeonSchema, getNeonSql, isNeonConfigured } from "./db";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -109,10 +110,15 @@ export async function saveStoredRubriques(rubriques: CatalogueRubrique[]): Promi
 export async function upsertRubrique(
   input: Partial<CatalogueRubrique>
 ): Promise<CatalogueRubrique> {
-  const list = await getStoredRubriques();
+  const [list, storedCategories] = await Promise.all([
+    getStoredRubriques(),
+    getStoredCategories(),
+  ]);
   const name = (input.name || "Nouvelle Rubrique").trim();
-  const familyId = input.familyId || "equipements";
-  const matchedFamily = CATEGORIES.find((c) => c.id === familyId);
+  const familyId = input.familyId || storedCategories[0]?.id || "equipements";
+  const matchedFamily =
+    storedCategories.find((c) => c.id === familyId) ||
+    CATEGORIES.find((c) => c.id === familyId);
   const familyLabel = input.familyLabel || matchedFamily?.name || "Équipements";
   const letter = (input.letter || getNormalizedFirstLetter(name)).toUpperCase();
   const subcategories = Array.isArray(input.subcategories)

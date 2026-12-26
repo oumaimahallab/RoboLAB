@@ -287,6 +287,37 @@ export async function addStoredCategory(input: {
   return created;
 }
 
+export async function updateStoredCategory(
+  id: string,
+  input: { name?: string; description?: string }
+): Promise<Category | null> {
+  const existing = await getStoredCategories();
+  const idx = existing.findIndex((c) => c.id === id);
+  if (idx === -1) return null;
+
+  const updated: Category = {
+    ...existing[idx],
+    name: input.name !== undefined && input.name.trim() ? input.name.trim() : existing[idx].name,
+    description:
+      input.description !== undefined ? input.description.trim() : existing[idx].description,
+  };
+
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`
+      UPDATE categories
+      SET data = ${JSON.stringify(updated)}::jsonb
+      WHERE id = ${id}
+    `;
+    return updated;
+  }
+
+  existing[idx] = updated;
+  writeJsonAtomic(CATEGORIES_FILE, existing);
+  return updated;
+}
+
 export async function deleteStoredCategory(id: string): Promise<boolean> {
   if (isNeonConfigured()) {
     await ensureNeonSchema();
