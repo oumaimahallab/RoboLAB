@@ -5,8 +5,6 @@ import Link from "next/link";
 import {
   Eye,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   Layers,
   MessageCircle,
   ArrowRight,
@@ -89,7 +87,7 @@ export default function CatalogueAlphabetIndex({
     }
     return null;
   });
-  const [showSubcategories, setShowSubcategories] = useState<boolean>(initialExpandSubcategories);
+  void initialExpandSubcategories;
 
   // Sync if URL param ?rubrique=... or live rubriques list updates
   useEffect(() => {
@@ -99,11 +97,10 @@ export default function CatalogueAlphabetIndex({
       if (found) {
         setActiveRubrique(found);
         setSelectedLetter(found.letter);
-        setShowSubcategories(initialExpandSubcategories);
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialRubriqueId, initialExpandSubcategories, allRubriques]);
+  }, [initialRubriqueId, allRubriques]);
 
   // Filter rubriques by selected main family AND selected lab sector
   const filteredRubriques = useMemo(() => {
@@ -132,7 +129,6 @@ export default function CatalogueAlphabetIndex({
     ) {
       const timer = window.setTimeout(() => {
         setActiveRubrique(null);
-        setShowSubcategories(false);
       }, 0);
       return () => window.clearTimeout(timer);
     }
@@ -188,7 +184,6 @@ export default function CatalogueAlphabetIndex({
 
   const handleOpenRubrique = (rubrique: CatalogueRubrique) => {
     setActiveRubrique(rubrique);
-    setShowSubcategories(false);
   };
 
   // Count matching products in DB for a given subcategory or rubrique
@@ -207,7 +202,7 @@ export default function CatalogueAlphabetIndex({
   };
 
   // =========================================================================
-  // STEP 2 & 3 VIEW: RUBRIQUE GENERAL OVERVIEW + "VOIR PLUS" SUBCATEGORIES
+  // STEP 2 VIEW: DIRECT SUBCATEGORIES GRID FOR SELECTED CATEGORY
   // =========================================================================
   if (!isDropdown && activeRubrique) {
     const whatsappHref = `https://wa.me/${siteConfig.contact.whatsapp}?text=${encodeURIComponent(
@@ -215,111 +210,59 @@ export default function CatalogueAlphabetIndex({
     )}`;
 
     return (
-      <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-xs p-6 md:p-10 space-y-8">
+      <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/60 shadow-xs p-6 md:p-10 space-y-6">
         {/* Top Breadcrumb / Back Action */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
           <button
             type="button"
-            onClick={() => {
-              setActiveRubrique(null);
-              setShowSubcategories(false);
-            }}
+            onClick={() => setActiveRubrique(null)}
             className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#4D7C0F] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Retour à l&apos;index alphabétique ({activeRubrique.letter})</span>
           </button>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E7EFE0] border border-[#C8DAB8] text-[#3F6212] text-[11px] font-bold">
-            <Layers className="w-3.5 h-3.5" />
-            {activeRubrique.familyLabel}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E7EFE0] border border-[#C8DAB8] text-[#3F6212] text-[11px] font-bold">
+              <Layers className="w-3.5 h-3.5" />
+              {activeRubrique.familyLabel}
+            </span>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white hover:bg-[#E7EFE0]/60 border border-slate-300/80 text-slate-700 text-[11px] font-semibold transition-colors"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#4D7C0F]" />
+              <span>WhatsApp</span>
+            </a>
+          </div>
         </div>
 
-        {/* GENERAL RUBRIQUE PREVIEW CARD (Image Générale + Bouton "Voir plus") */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          {/* Left: General Illustrative Image */}
-          <div className="lg:col-span-5">
-            <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#E4E9F0] border border-slate-300/70 shadow-sm">
-              <img
-                src={activeRubrique.image}
-                alt={activeRubrique.name}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/90 backdrop-blur-xs border border-slate-200 text-[11px] font-bold text-slate-800 shadow-2xs">
-                Lettre {activeRubrique.letter}
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Title, Overview & "Voir plus" CTA */}
-          <div className="lg:col-span-7 space-y-5">
+        {/* DIRECT SUBCATEGORIES GRID */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#4D7C0F]">
-                Rubrique Catalogue
-              </span>
-              <h2 className="text-2xl md:text-3xl font-black text-slate-900 mt-1">
+              <h2 className="text-xl md:text-2xl font-black text-slate-900">
                 {activeRubrique.name}
               </h2>
-            </div>
-
-            <p className="text-sm text-slate-600 leading-relaxed">
-              {activeRubrique.description}
-            </p>
-
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-              <span className="w-2 h-2 rounded-full bg-[#4D7C0F]" />
-              <span>
+              <p className="text-xs text-slate-500 mt-0.5">
                 {activeRubrique.subcategories.length}{" "}
                 {activeRubrique.subcategories.length > 1
-                  ? "catégories disponibles dans cette gamme"
-                  : "catégorie disponible dans cette gamme"}
-              </span>
+                  ? "sous-catégories disponibles"
+                  : "sous-catégorie disponible"}
+              </p>
             </div>
-
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowSubcategories((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
-              >
-                <span>
-                  {showSubcategories
-                    ? "Masquer les catégories"
-                    : `Voir plus (${activeRubrique.subcategories.length} catégories)`}
-                </span>
-                {showSubcategories ? (
-                  <ChevronUp className="w-4 h-4" />
-                ) : (
-                  <ChevronDown className="w-4 h-4" />
-                )}
-              </button>
-
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-white hover:bg-[#E7EFE0]/50 border border-slate-300/80 hover:border-[#4D7C0F]/50 text-slate-700 text-xs font-semibold transition-all"
-              >
-                <MessageCircle className="w-4 h-4 text-[#4D7C0F]" />
-                <span>WhatsApp</span>
-              </a>
-            </div>
+            <span className="text-xs text-slate-500">
+              Ajoutez directement vos produits au devis ou demandez conseil sur WhatsApp
+            </span>
           </div>
-        </div>
 
-        {/* EXPANDED SUBCATEGORIES GRID (Revealed after clicking "Voir plus") */}
-        {showSubcategories && (
-          <div className="pt-6 border-t border-slate-200/80 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">
-                Catégories de {activeRubrique.name}
-              </h3>
-              <span className="text-xs text-slate-500">
-                Sélectionnez une catégorie pour consulter les fiches ou demander un devis
-              </span>
+          {activeRubrique.subcategories.length === 0 ? (
+            <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-10 text-center text-xs text-slate-500">
+              Aucune sous-catégorie disponible dans cette gamme pour le moment.
             </div>
-
+          ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {activeRubrique.subcategories.map((sub, idx) => {
                 const matchCount = countMatchingProducts(sub);
@@ -434,8 +377,8 @@ export default function CatalogueAlphabetIndex({
                 );
               })}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     );
   }
