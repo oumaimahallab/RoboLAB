@@ -234,7 +234,7 @@ export default function CatalogueSmartSearch({
   };
 
   return (
-    <div ref={containerRef} className="relative w-full sm:w-80 lg:w-96">
+    <div ref={containerRef} className="relative w-full">
       <div className="relative">
         <input
           type="text"

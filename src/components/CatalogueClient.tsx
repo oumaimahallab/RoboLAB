@@ -187,7 +187,7 @@ function CatalogueContent({
 
             <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 shrink-0">
               {/* Smart Search with Instant Suggestions */}
-              <div className="w-full sm:w-72 xl:w-80">
+              <div className="w-full sm:w-72 xl:w-80 min-w-0 shrink">
                 <CatalogueSmartSearch
                   products={productsList}
                   rubriques={rubriquesList}
