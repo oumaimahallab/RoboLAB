@@ -3,6 +3,17 @@ import fs from "fs";
 import path from "path";
 import { isAuthenticatedAdmin } from "@/lib/authServer";
 import { verifyFileMagicBytes } from "@/lib/security";
+import { isNeonConfigured, saveMediaUpload } from "@/lib/db";
+
+const MIME_TYPES: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".svg": "image/svg+xml",
+  ".pdf": "application/pdf",
+};
 
 export async function POST(req: Request) {
   try {
@@ -66,11 +77,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const uploadsDir = path.join(process.cwd(), "public", "uploads");
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-
     const extension = rawExt;
     const baseName =
       path
@@ -79,9 +85,27 @@ export async function POST(req: Request) {
         .replace(/[^a-z0-9_-]/g, "-")
         .slice(0, 40) || "media";
     const fileName = `${baseName}-${Date.now()}${extension}`;
-    const filePath = path.join(uploadsDir, fileName);
+    const contentType = MIME_TYPES[extension] || "application/octet-stream";
 
-    fs.writeFileSync(filePath, buffer);
+    if (isNeonConfigured()) {
+      await saveMediaUpload(fileName, contentType, buffer);
+      // Also cache locally in dev when filesystem is writable (ignore EROFS on Vercel)
+      try {
+        const uploadsDir = path.join(process.cwd(), "public", "uploads");
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+        fs.writeFileSync(path.join(uploadsDir, fileName), buffer);
+      } catch {
+        // Read-only filesystem on Vercel serverless — Neon is the source of truth
+      }
+    } else {
+      const uploadsDir = path.join(process.cwd(), "public", "uploads");
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      fs.writeFileSync(path.join(uploadsDir, fileName), buffer);
+    }
 
     const publicUrl = `/uploads/${fileName}`;
 

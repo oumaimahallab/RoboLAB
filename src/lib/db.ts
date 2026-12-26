@@ -88,6 +88,15 @@ export async function ensureNeonSchema(): Promise<void> {
         )
       `;
       await sql`
+        CREATE TABLE IF NOT EXISTS media_uploads (
+          filename TEXT PRIMARY KEY,
+          content_type TEXT NOT NULL,
+          data_base64 TEXT NOT NULL,
+          size_bytes INT NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      await sql`
         CREATE INDEX IF NOT EXISTS idx_quotes_created_at ON quotes (created_at DESC)
       `;
       await sql`
@@ -120,4 +129,40 @@ export async function setKv(key: string, value: unknown): Promise<void> {
     ON CONFLICT (key)
     DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
   `;
+}
+
+export async function saveMediaUpload(
+  filename: string,
+  contentType: string,
+  buffer: Buffer
+): Promise<void> {
+  await ensureNeonSchema();
+  const sql = getNeonSql();
+  const dataBase64 = buffer.toString("base64");
+  await sql`
+    INSERT INTO media_uploads (filename, content_type, data_base64, size_bytes, created_at)
+    VALUES (${filename}, ${contentType}, ${dataBase64}, ${buffer.length}, NOW())
+    ON CONFLICT (filename)
+    DO UPDATE SET
+      content_type = EXCLUDED.content_type,
+      data_base64 = EXCLUDED.data_base64,
+      size_bytes = EXCLUDED.size_bytes,
+      created_at = NOW()
+  `;
+}
+
+export async function getMediaUpload(
+  filename: string
+): Promise<{ contentType: string; buffer: Buffer } | null> {
+  await ensureNeonSchema();
+  const sql = getNeonSql();
+  const rows = await sql`
+    SELECT content_type, data_base64 FROM media_uploads WHERE filename = ${filename} LIMIT 1
+  `;
+  if (!rows || rows.length === 0) return null;
+  const row = rows[0] as { content_type: string; data_base64: string };
+  return {
+    contentType: row.content_type,
+    buffer: Buffer.from(row.data_base64, "base64"),
+  };
 }
