@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { CATALOGUE_RUBRIQUES, CatalogueRubrique } from "@/data/catalogueRubriques";
 import { CATEGORIES } from "@/data/products";
+import { ensureNeonSchema, getNeonSql, isNeonConfigured } from "./db";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const RUBRIQUES_FILE = path.join(DATA_DIR, "rubriques.json");
@@ -32,21 +33,44 @@ function slugifyId(text: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
-export function getStoredRubriques(): CatalogueRubrique[] {
-  ensureDataDir();
+function readLocalRubriques(): CatalogueRubrique[] {
   try {
     if (fs.existsSync(RUBRIQUES_FILE)) {
-      const raw = fs.readFileSync(RUBRIQUES_FILE, "utf-8");
-      const parsed = JSON.parse(raw) as CatalogueRubrique[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
+      const parsed = JSON.parse(fs.readFileSync(RUBRIQUES_FILE, "utf-8")) as CatalogueRubrique[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch (err) {
     console.error("Erreur lecture data/rubriques.json:", err);
   }
+  return CATALOGUE_RUBRIQUES;
+}
 
-  // Initialize from default CATALOGUE_RUBRIQUES
+export async function getStoredRubriques(): Promise<CatalogueRubrique[]> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`SELECT data FROM rubriques`;
+    if (rows.length > 0) {
+      const list = rows.map((r) => r.data as CatalogueRubrique);
+      list.sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+      return list;
+    }
+
+    const seed = readLocalRubriques();
+    for (const r of seed) {
+      await sql`
+        INSERT INTO rubriques (id, data, updated_at)
+        VALUES (${r.id}, ${JSON.stringify(r)}::jsonb, NOW())
+        ON CONFLICT (id) DO NOTHING
+      `;
+    }
+    return seed;
+  }
+
+  ensureDataDir();
+  if (fs.existsSync(RUBRIQUES_FILE)) {
+    return readLocalRubriques();
+  }
   try {
     fs.writeFileSync(RUBRIQUES_FILE, JSON.stringify(CATALOGUE_RUBRIQUES, null, 2), "utf-8");
   } catch (err) {
@@ -55,10 +79,26 @@ export function getStoredRubriques(): CatalogueRubrique[] {
   return CATALOGUE_RUBRIQUES;
 }
 
-export function saveStoredRubriques(rubriques: CatalogueRubrique[]): boolean {
+export async function saveStoredRubriques(rubriques: CatalogueRubrique[]): Promise<boolean> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`DELETE FROM rubriques`;
+    for (const r of rubriques) {
+      await sql`
+        INSERT INTO rubriques (id, data, updated_at)
+        VALUES (${r.id}, ${JSON.stringify(r)}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+      `;
+    }
+    return true;
+  }
+
   ensureDataDir();
   try {
-    fs.writeFileSync(RUBRIQUES_FILE, JSON.stringify(rubriques, null, 2), "utf-8");
+    const tmpPath = `${RUBRIQUES_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(rubriques, null, 2), "utf-8");
+    fs.renameSync(tmpPath, RUBRIQUES_FILE);
     return true;
   } catch (err) {
     console.error("Erreur sauvegarde data/rubriques.json:", err);
@@ -66,8 +106,10 @@ export function saveStoredRubriques(rubriques: CatalogueRubrique[]): boolean {
   }
 }
 
-export function upsertRubrique(input: Partial<CatalogueRubrique>): CatalogueRubrique {
-  const list = getStoredRubriques();
+export async function upsertRubrique(
+  input: Partial<CatalogueRubrique>
+): Promise<CatalogueRubrique> {
+  const list = await getStoredRubriques();
   const name = (input.name || "Nouvelle Rubrique").trim();
   const familyId = input.familyId || "equipements";
   const matchedFamily = CATEGORIES.find((c) => c.id === familyId);
@@ -101,19 +143,32 @@ export function upsertRubrique(input: Partial<CatalogueRubrique>): CatalogueRubr
         familyId,
         familyLabel,
         image: input.image?.trim() || list[idx].image,
-        description: input.description !== undefined ? input.description.trim() : list[idx].description,
+        description:
+          input.description !== undefined ? input.description.trim() : list[idx].description,
         subcategories: subcategories.length > 0 ? subcategories : list[idx].subcategories,
         subcategoryDetails:
           input.subcategoryDetails !== undefined ? cleanDetails : list[idx].subcategoryDetails,
       };
-      list[idx] = updated;
-      saveStoredRubriques(list);
+      if (isNeonConfigured()) {
+        await ensureNeonSchema();
+        const sql = getNeonSql();
+        await sql`
+          INSERT INTO rubriques (id, data, updated_at)
+          VALUES (${updated.id}, ${JSON.stringify(updated)}::jsonb, NOW())
+          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+        `;
+      } else {
+        list[idx] = updated;
+        await saveStoredRubriques(list);
+      }
       return updated;
     }
   }
 
   const baseId = slugifyId(name) || `rubrique-${Date.now()}`;
-  const uniqueId = list.some((r) => r.id === baseId) ? `${baseId}-${Date.now().toString().slice(-4)}` : baseId;
+  const uniqueId = list.some((r) => r.id === baseId)
+    ? `${baseId}-${Date.now().toString().slice(-4)}`
+    : baseId;
 
   const created: CatalogueRubrique = {
     id: uniqueId,
@@ -127,14 +182,31 @@ export function upsertRubrique(input: Partial<CatalogueRubrique>): CatalogueRubr
     ...(Object.keys(cleanDetails).length > 0 ? { subcategoryDetails: cleanDetails } : {}),
   };
 
-  list.push(created);
-  list.sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
-  saveStoredRubriques(list);
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`
+      INSERT INTO rubriques (id, data, updated_at)
+      VALUES (${created.id}, ${JSON.stringify(created)}::jsonb, NOW())
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+    `;
+  } else {
+    list.push(created);
+    list.sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+    await saveStoredRubriques(list);
+  }
   return created;
 }
 
-export function deleteRubrique(id: string): boolean {
-  const list = getStoredRubriques();
+export async function deleteRubrique(id: string): Promise<boolean> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`DELETE FROM rubriques WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
+  }
+
+  const list = await getStoredRubriques();
   const filtered = list.filter((r) => r.id !== id);
   if (filtered.length === list.length) return false;
   return saveStoredRubriques(filtered);

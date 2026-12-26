@@ -54,15 +54,23 @@ export default function AdminVisualModals() {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (isTextEditorOpen) {
+    if (!isTextEditorOpen) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
       setLoadingSettings(true);
       fetch("/api/admin/content")
         .then((r) => r.json())
         .then((data) => {
-          if (data.settings) setSettings(data.settings);
+          if (active && data.settings) setSettings(data.settings);
         })
-        .finally(() => setLoadingSettings(false));
-    }
+        .finally(() => {
+          if (active) setLoadingSettings(false);
+        });
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [isTextEditorOpen]);
 
   if (!isAdmin) return null;

@@ -26,11 +26,14 @@ export default function AdminTopBar() {
   const [inIframe, setInIframe] = useState(false);
 
   useEffect(() => {
-    try {
-      setInIframe(window.self !== window.top);
-    } catch {
-      setInIframe(true);
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        setInIframe(window.self !== window.top);
+      } catch {
+        setInIframe(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Hide inside /admin/*, for non-admins, or inside the admin live preview iframe

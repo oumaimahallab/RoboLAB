@@ -20,7 +20,10 @@ export default function ProductCard({ product, onOpenDetails }: ProductCardProps
 
   // Mettre à jour l'image locale si la prop change (après édition)
   React.useEffect(() => {
-    setImgSrc(product.image);
+    const timer = window.setTimeout(() => {
+      setImgSrc(product.image);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [product.image]);
 
   const handleToggleStock = async (e: React.MouseEvent) => {

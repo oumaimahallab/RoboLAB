@@ -19,10 +19,17 @@ import {
 } from "lucide-react";
 import { CatalogueRubrique, SubcategoryDetail } from "@/data/catalogueRubriques";
 import { CATEGORIES } from "@/data/products";
+import { Category } from "@/types";
 
 export default function AdminRubriquesPage() {
   const [rubriques, setRubriques] = useState<CatalogueRubrique[]>([]);
+  const [categoriesList, setCategoriesList] = useState<Category[]>(CATEGORIES);
   const [loading, setLoading] = useState(true);
+  const [isFamilyModalOpen, setIsFamilyModalOpen] = useState(false);
+  const [newFamilyName, setNewFamilyName] = useState("");
+  const [newFamilyDesc, setNewFamilyDesc] = useState("");
+  const [savingFamily, setSavingFamily] = useState(false);
+  const [deletingFamilyId, setDeletingFamilyId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [familyFilter, setFamilyFilter] = useState("all");
   const [letterFilter, setLetterFilter] = useState("all");
@@ -41,6 +48,12 @@ export default function AdminRubriquesPage() {
   const [expandedSubcat, setExpandedSubcat] = useState<string | null>(null);
   const [uploadingSubcat, setUploadingSubcat] = useState<string | null>(null);
   const [newSubcatInput, setNewSubcatInput] = useState("");
+  const [newSubcatDesc, setNewSubcatDesc] = useState("");
+  const [newSubcatImage, setNewSubcatImage] = useState("");
+  const [uploadingNewSubcat, setUploadingNewSubcat] = useState(false);
+  const [showAddSubcatBox, setShowAddSubcatBox] = useState(false);
+  const [subcatError, setSubcatError] = useState("");
+  const subcatInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -68,8 +81,84 @@ export default function AdminRubriquesPage() {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch("/api/admin/categories", { cache: "no-store" });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.categories) && data.categories.length > 0) {
+        setCategoriesList(data.categories);
+      }
+    } catch (err) {
+      console.error("Erreur chargement familles:", err);
+    }
+  };
+
+  const handleAddFamily = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newFamilyName.trim();
+    if (name.length < 2) return;
+    setSavingFamily(true);
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, description: newFamilyDesc.trim() }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (Array.isArray(data.categories)) {
+          setCategoriesList(data.categories);
+        } else {
+          await fetchCategories();
+        }
+        setNewFamilyName("");
+        setNewFamilyDesc("");
+        showToast(`Famille « ${name} » ajoutée au catalogue !`);
+      } else {
+        alert(data.error || "Impossible d'ajouter la famille.");
+      }
+    } catch {
+      alert("Erreur réseau lors de l'ajout de la famille.");
+    } finally {
+      setSavingFamily(false);
+    }
+  };
+
+  const handleDeleteFamily = async (cat: Category) => {
+    if (
+      !window.confirm(
+        `Supprimer la famille « ${cat.name} » ? (Les rubriques existantes ne seront pas supprimées.)`
+      )
+    ) {
+      return;
+    }
+    setDeletingFamilyId(cat.id);
+    try {
+      const res = await fetch(
+        `/api/admin/categories?id=${encodeURIComponent(cat.id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (data.success) {
+        if (Array.isArray(data.categories)) {
+          setCategoriesList(data.categories);
+        }
+        if (familyFilter === cat.id) setFamilyFilter("all");
+        showToast(`Famille « ${cat.name} » supprimée.`);
+      }
+    } catch {
+      alert("Erreur lors de la suppression.");
+    } finally {
+      setDeletingFamilyId(null);
+    }
+  };
+
   useEffect(() => {
-    fetchRubriques();
+    const timer = window.setTimeout(() => {
+      void fetchRubriques();
+      void fetchCategories();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const availableLetters = useMemo(() => {
@@ -192,13 +281,108 @@ export default function AdminRubriquesPage() {
     }
   };
 
-  const handleAddSubcategory = () => {
-    const val = newSubcatInput.trim();
-    if (!val) return;
-    if (!formSubcategories.includes(val)) {
-      setFormSubcategories((prev) => [...prev, val]);
+  const handleNewSubcatImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingNewSubcat(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.success && data.url) {
+        setNewSubcatImage(data.url);
+        showToast("Photo de la nouvelle sous-catégorie chargée !");
+      } else {
+        alert(data.error || "Erreur lors de l'upload de la photo");
+      }
+    } catch {
+      alert("Erreur réseau lors de l'upload");
+    } finally {
+      setUploadingNewSubcat(false);
+      e.target.value = "";
     }
+  };
+
+  const handleOpenAddSubcatBox = () => {
+    setShowAddSubcatBox(true);
+    setSubcatError("");
+    window.setTimeout(() => subcatInputRef.current?.focus(), 30);
+  };
+
+  const handleAddSubcategory = () => {
+    const raw = newSubcatInput.trim();
+    if (!raw) {
+      setSubcatError("Veuillez saisir le nom de la sous-catégorie.");
+      subcatInputRef.current?.focus();
+      return;
+    }
+    setSubcatError("");
+    const entries = raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const added: string[] = [];
+    for (const val of entries) {
+      if (!formSubcategories.includes(val) && !added.includes(val)) {
+        added.push(val);
+      }
+    }
+    if (added.length === 0) {
+      setExpandedSubcat(entries[0]);
+      setShowAddSubcatBox(false);
+      showToast(`« ${entries[0]} » existe déjà dans cette rubrique.`);
+      setNewSubcatInput("");
+      setNewSubcatDesc("");
+      setNewSubcatImage("");
+      return;
+    }
+    setFormSubcategories((prev) => [...added, ...prev]);
+    if (newSubcatImage || newSubcatDesc.trim()) {
+      setFormSubcategoryDetails((prev) => {
+        const next = { ...prev };
+        for (const name of added) {
+          next[name] = {
+            ...(newSubcatImage ? { image: newSubcatImage } : {}),
+            ...(newSubcatDesc.trim() ? { description: newSubcatDesc.trim() } : {}),
+          };
+        }
+        return next;
+      });
+    }
+    setExpandedSubcat(added[0]);
     setNewSubcatInput("");
+    setNewSubcatDesc("");
+    setNewSubcatImage("");
+    setShowAddSubcatBox(false);
+    showToast(
+      added.length === 1
+        ? `« ${added[0]} » ajoutée ! Cliquez sur Enregistrer en bas.`
+        : `${added.length} sous-catégories ajoutées ! Cliquez sur Enregistrer.`
+    );
+  };
+
+  const handleRenameSubcategory = (oldName: string, newNameRaw: string) => {
+    const newName = newNameRaw.trim();
+    if (!newName || newName === oldName || formSubcategories.includes(newName)) return;
+    setFormSubcategories((prev) =>
+      prev.map((s) => (s === oldName ? newName : s))
+    );
+    setFormSubcategoryDetails((prev) => {
+      if (!prev[oldName]) return prev;
+      const next = { ...prev };
+      next[newName] = next[oldName];
+      delete next[oldName];
+      return next;
+    });
+    if (expandedSubcat === oldName) {
+      setExpandedSubcat(newName);
+    }
   };
 
   const handleRemoveSubcategory = (idx: number) => {
@@ -211,7 +395,12 @@ export default function AdminRubriquesPage() {
 
     setSaving(true);
     try {
-      const familyObj = CATEGORIES.find((c) => c.id === formFamilyId);
+      const familyObj = categoriesList.find((c) => c.id === formFamilyId);
+      const pendingSub = newSubcatInput.trim();
+      const finalSubcategories =
+        pendingSub && !formSubcategories.includes(pendingSub)
+          ? [pendingSub, ...formSubcategories]
+          : formSubcategories;
       const payload = {
         id: editingId || undefined,
         name: formName.trim(),
@@ -219,7 +408,7 @@ export default function AdminRubriquesPage() {
         familyLabel: familyObj?.name || "Équipements",
         image: formImage.trim() || "/images/hero-lab-modern.jpg",
         description: formDescription.trim(),
-        subcategories: formSubcategories.length > 0 ? formSubcategories : [formName.trim()],
+        subcategories: finalSubcategories.length > 0 ? finalSubcategories : [formName.trim()],
         subcategoryDetails: formSubcategoryDetails,
       };
 
@@ -273,7 +462,7 @@ export default function AdminRubriquesPage() {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-2xl bg-[#4D7C0F] text-white text-xs font-bold shadow-lg flex items-center gap-2">
+        <div className="fixed bottom-6 right-6 z-[100] px-5 py-3 rounded-2xl bg-[#4D7C0F] text-white text-xs font-bold shadow-lg flex items-center gap-2">
           <Check className="w-4 h-4" />
           <span>{toast}</span>
         </div>
@@ -294,14 +483,24 @@ export default function AdminRubriquesPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-sm transition-colors shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouvelle Rubrique</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsFamilyModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-[#E7EFE0] hover:bg-[#d8e8c8] text-[#3F6212] border border-[#C8DAB8] text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouvelle Famille</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouvelle Rubrique</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters Bar */}
@@ -326,7 +525,7 @@ export default function AdminRubriquesPage() {
             className="text-xs px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F]"
           >
             <option value="all">Toutes les familles ({rubriques.length})</option>
-            {CATEGORIES.map((c) => (
+            {categoriesList.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -382,7 +581,16 @@ export default function AdminRubriquesPage() {
           {filteredRubriques.map((rub) => (
             <div
               key={rub.id}
-              className="bg-[#F8FAFC] rounded-2xl border border-slate-300/60 shadow-2xs hover:border-[#4D7C0F]/50 hover:shadow-sm transition-all overflow-hidden flex flex-col"
+              onClick={() => openEditModal(rub)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openEditModal(rub);
+                }
+              }}
+              className="group bg-[#F8FAFC] rounded-2xl border border-slate-300/60 shadow-2xs hover:border-[#4D7C0F]/60 hover:shadow-md transition-all overflow-hidden flex flex-col cursor-pointer"
             >
               {/* Photo */}
               <div className="relative aspect-[16/10] bg-[#E4E9F0] overflow-hidden">
@@ -390,7 +598,7 @@ export default function AdminRubriquesPage() {
                   src={rub.image}
                   alt={rub.name}
                   loading="lazy"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <span className="absolute top-2.5 left-2.5 w-7 h-7 rounded-full bg-[#4D7C0F] text-white text-xs font-black flex items-center justify-center shadow-xs">
                   {rub.letter}
@@ -403,29 +611,45 @@ export default function AdminRubriquesPage() {
               {/* Body */}
               <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-black text-slate-900 leading-snug">
+                  <h3 className="text-sm font-black text-slate-900 group-hover:text-[#4D7C0F] transition-colors leading-snug">
                     {rub.name}
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
                     {rub.description}
                   </p>
-                  <p className="text-[11px] font-bold text-[#4D7C0F] mt-2">
-                    {rub.subcategories.length} catégorie{rub.subcategories.length > 1 ? "s" : ""}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditModal(rub);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4D7C0F] hover:underline mt-2 cursor-pointer"
+                  >
+                    <span>
+                      {rub.subcategories.length} catégorie{rub.subcategories.length > 1 ? "s" : ""}
+                    </span>
+                    <span aria-hidden="true">→</span>
+                  </button>
                 </div>
 
                 <div className="pt-3 border-t border-slate-200/80 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => openEditModal(rub)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditModal(rub);
+                    }}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#E7EFE0] hover:bg-[#4D7C0F] text-[#3F6212] hover:text-white text-xs font-bold transition-colors cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>Modifier photo & infos</span>
+                    <span>Modifier photo &amp; infos</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(rub)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(rub);
+                    }}
                     className="p-2 rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-red-600 hover:border-red-200 transition-colors cursor-pointer"
                     title="Supprimer cette rubrique"
                   >
@@ -534,7 +758,7 @@ export default function AdminRubriquesPage() {
                     onChange={(e) => setFormFamilyId(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F]"
                   >
-                    {CATEGORIES.map((c) => (
+                    {categoriesList.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
@@ -558,33 +782,152 @@ export default function AdminRubriquesPage() {
               </div>
 
               {/* Subcategories List Manager */}
-              <div className="space-y-2.5">
-                <label className="block text-xs font-bold text-slate-700">
-                  Sous-catégories affichées après « Voir plus » ({formSubcategories.length})
-                </label>
-
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newSubcatInput}
-                    onChange={(e) => setNewSubcatInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddSubcategory();
-                      }
-                    }}
-                    placeholder="Ex: Balances Sartorius, Balances Ohaus..."
-                    className="flex-1 px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#4D7C0F]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddSubcategory}
-                    className="px-4 py-2 rounded-xl bg-[#E7EFE0] hover:bg-[#4D7C0F] text-[#3F6212] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-                  >
-                    + Ajouter
-                  </button>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Sous-catégories affichées après « Voir plus » ({formSubcategories.length})
+                  </label>
+                  {!showAddSubcatBox && (
+                    <button
+                      type="button"
+                      onClick={handleOpenAddSubcatBox}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Ajouter une sous-catégorie</span>
+                    </button>
+                  )}
                 </div>
+
+                {showAddSubcatBox && (
+                  <div className="p-4 rounded-2xl bg-[#F2F7EC] border-2 border-[#4D7C0F]/40 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-[#3F6212]">
+                        Nouvelle sous-catégorie
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddSubcatBox(false);
+                          setSubcatError("");
+                          setNewSubcatInput("");
+                          setNewSubcatDesc("");
+                          setNewSubcatImage("");
+                        }}
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                        title="Fermer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Nom de la sous-catégorie *
+                      </label>
+                      <input
+                        ref={subcatInputRef}
+                        type="text"
+                        value={newSubcatInput}
+                        onChange={(e) => {
+                          setNewSubcatInput(e.target.value);
+                          if (subcatError) setSubcatError("");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddSubcategory();
+                          }
+                        }}
+                        placeholder="Ex: Agitateurs magnétiques chauffants"
+                        className={`w-full px-3.5 py-2 text-xs bg-white border rounded-xl focus:outline-none ${
+                          subcatError
+                            ? "border-red-400 focus:border-red-500 ring-2 ring-red-100"
+                            : "border-slate-300 focus:border-[#4D7C0F]"
+                        }`}
+                      />
+                      {subcatError && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">
+                          {subcatError}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      {newSubcatImage && (
+                        <img
+                          src={newSubcatImage}
+                          alt="Aperçu"
+                          className="w-14 h-11 rounded-lg object-contain bg-white border border-slate-200 p-1 shrink-0"
+                        />
+                      )}
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-[#E7EFE0] text-[#3F6212] border border-[#4D7C0F]/30 text-[11px] font-bold cursor-pointer transition-colors">
+                        {uploadingNewSubcat ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {uploadingNewSubcat
+                            ? "Upload..."
+                            : newSubcatImage
+                            ? "Changer la photo"
+                            : "Ajouter une photo (optionnel)"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleNewSubcatImageUpload}
+                          className="hidden"
+                          disabled={uploadingNewSubcat}
+                        />
+                      </label>
+                      {newSubcatImage && (
+                        <button
+                          type="button"
+                          onClick={() => setNewSubcatImage("")}
+                          className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                        >
+                          Retirer
+                        </button>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Informations / description (optionnel)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={newSubcatDesc}
+                        onChange={(e) => setNewSubcatDesc(e.target.value)}
+                        placeholder="Caractéristiques techniques, capacité, modèles disponibles..."
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#4D7C0F]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddSubcatBox(false);
+                          setSubcatError("");
+                        }}
+                        className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+                      >
+                        Annuler
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleAddSubcategory}
+                        className="px-4 py-1.5 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Valider l&apos;ajout</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {formSubcategories.length > 0 && (
                   <div className="space-y-2 pt-1">
@@ -598,7 +941,10 @@ export default function AdminRubriquesPage() {
                           key={`${sub}-${idx}`}
                           className="rounded-xl bg-white border border-slate-200/90 overflow-hidden"
                         >
-                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                          <div
+                            onClick={() => setExpandedSubcat(isExpanded ? null : sub)}
+                            className="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50/80 transition-colors"
+                          >
                             <div className="flex items-center gap-2.5 min-w-0">
                               {detail.image ? (
                                 <img
@@ -631,16 +977,17 @@ export default function AdminRubriquesPage() {
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setExpandedSubcat(isExpanded ? null : sub)
-                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setExpandedSubcat(isExpanded ? null : sub);
+                                }}
                                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                                   isExpanded
                                     ? "bg-[#4D7C0F] text-white"
                                     : "bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-700 hover:text-[#3F6212]"
                                 }`}
                               >
-                                <span>Photo & Infos</span>
+                                <span>Photo &amp; Infos</span>
                                 {isExpanded ? (
                                   <ChevronUp className="w-3.5 h-3.5" />
                                 ) : (
@@ -649,7 +996,10 @@ export default function AdminRubriquesPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleRemoveSubcategory(idx)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRemoveSubcategory(idx);
+                                }}
                                 className="p-1 text-slate-400 hover:text-red-500 cursor-pointer"
                                 title="Retirer cette sous-catégorie"
                               >
@@ -660,7 +1010,24 @@ export default function AdminRubriquesPage() {
 
                           {/* Expandable Per-Subcategory Photo & Info Editor */}
                           {isExpanded && (
-                            <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 bg-[#F8FAFC] space-y-3">
+                            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-100 bg-[#F8FAFC] space-y-3">
+                              <div>
+                                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                  Nom de la sous-catégorie
+                                </label>
+                                <input
+                                  type="text"
+                                  defaultValue={sub}
+                                  onBlur={(e) => handleRenameSubcategory(sub, e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleRenameSubcategory(sub, e.currentTarget.value);
+                                    }
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#4D7C0F] font-semibold text-slate-900"
+                                />
+                              </div>
                               <div className="flex flex-wrap items-center gap-3">
                                 {detail.image && (
                                   <img
@@ -818,6 +1185,106 @@ export default function AdminRubriquesPage() {
                   )}
                   <span>{deleting ? "Suppression..." : "Supprimer définitivement"}</span>
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* FAMILY MANAGER MODAL */}
+      {isFamilyModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300 shadow-2xl w-full max-w-lg overflow-hidden my-8">
+            <div className="px-6 py-4 bg-[#E4E9F0] border-b border-slate-300/70 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 rounded-lg bg-[#E7EFE0] border border-[#C8DAB8]">
+                  <Layers className="w-4 h-4 text-[#4D7C0F]" />
+                </div>
+                <h2 className="text-sm font-black text-slate-900">
+                  Familles Principales ({categoriesList.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFamilyModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white/70 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+              <form
+                onSubmit={handleAddFamily}
+                className="p-4 rounded-2xl bg-[#F2F7EC] border border-[#C8DAB8] space-y-3"
+              >
+                <p className="text-xs font-black text-[#3F6212]">
+                  Ajouter une nouvelle famille
+                </p>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={newFamilyName}
+                  onChange={(e) => setNewFamilyName(e.target.value)}
+                  placeholder="Ex: Verrerie & Consommables, Biotechnologie..."
+                  className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#4D7C0F]"
+                />
+                <input
+                  type="text"
+                  value={newFamilyDesc}
+                  onChange={(e) => setNewFamilyDesc(e.target.value)}
+                  placeholder="Description courte (optionnel)"
+                  className="w-full px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#4D7C0F]"
+                />
+                <button
+                  type="submit"
+                  disabled={savingFamily || newFamilyName.trim().length < 2}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {savingFamily ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                  <span>{savingFamily ? "Enregistrement..." : "Ajouter cette famille"}</span>
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Familles actives sur le site
+                </p>
+                <div className="divide-y divide-slate-200/80 rounded-2xl bg-white border border-slate-200 overflow-hidden">
+                  {categoriesList.map((cat) => (
+                    <div
+                      key={cat.id}
+                      className="px-4 py-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">
+                          {cat.name}
+                        </p>
+                        <p className="text-[10px] font-mono text-slate-400">
+                          {cat.id}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={deletingFamilyId === cat.id || categoriesList.length <= 1}
+                        onClick={() => handleDeleteFamily(cat)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-30"
+                        title="Supprimer cette famille"
+                      >
+                        {deletingFamilyId === cat.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

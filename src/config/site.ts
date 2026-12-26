@@ -11,7 +11,6 @@ export const siteConfig = {
     whatsappDisplay: "+212 6 79 70 62 24",
     phoneDisplay: "+212 (0) 679 70 62 24",
     phoneCasablanca: "+212 (0) 522 35 06 66",
-    phoneAgadir: "+212 (0) 528 29 25 91",
     mobile: "+212 (0) 679 70 62 24",
     // 📧 Adresse e-mail professionnelle officielle de réception des devis :
     recipientEmail: "commercial@robolab-tech.com",

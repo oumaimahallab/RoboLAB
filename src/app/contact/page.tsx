@@ -9,7 +9,7 @@ import {
   Send,
   MessageCircle,
   CheckCircle2,
-  ExternalLink
+  ExternalLink,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
 
@@ -26,9 +26,57 @@ export default function ContactPage() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [ticketId, setTicketId] = useState("");
+  const [liveSettings, setLiveSettings] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    let active = true;
+    fetch("/api/content", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (active && data?.success && data.settings) {
+          setLiveSettings(data.settings);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const contactEmail = liveSettings.contactEmail || siteConfig.contact.recipientEmail;
+  const contactPhoneDisplay = liveSettings.contactPhone || siteConfig.contact.whatsappDisplay;
+  const contactWhatsapp = liveSettings.contactWhatsApp || siteConfig.contact.whatsapp;
+  const contactLandline = liveSettings.phoneCasablanca || siteConfig.contact.phoneCasablanca;
+  const contactHours = liveSettings.hours || "";
+  const officialAddress =
+    liveSettings.addressCasablanca ||
+    siteConfig.branches[0]?.address ||
+    "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390";
+
+  const handleOpenEmail = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    const email = contactEmail;
+    const subject = encodeURIComponent("Demande d'information — ROBOLAB TECHNOLOGY");
+    const isMobile =
+      typeof navigator !== "undefined" &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    if (isMobile) {
+      // Native mail app opens reliably on mobile
+      return;
+    }
+
+    // On desktop PC, open a ready-to-write webmail compose window directly
+    e.preventDefault();
+    window.open(
+      `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${subject}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       const sub = params.get("subject");
       if (sub === "etalonnage") {
@@ -40,7 +88,8 @@ export default function ContactPage() {
       } else if (sub === "qualification") {
         setFormData((prev) => ({ ...prev, subject: "Formation et Qualification QI/QO" }));
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -67,12 +116,9 @@ export default function ContactPage() {
 
   const getWhatsAppMessageUrl = () => {
     const text = `Bonjour ROBOLAB, je vous contacte depuis le site web.\nNom: ${formData.name}\nSociété: ${formData.company}\nVille: ${formData.city}\nObjet: ${formData.subject}\nMessage: ${formData.message}`;
-    return `https://wa.me/${siteConfig.contact.whatsapp}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${contactWhatsapp}?text=${encodeURIComponent(text)}`;
   };
 
-  const officialAddress =
-    siteConfig.branches[0]?.address ||
-    "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390";
   const mapsQuery = encodeURIComponent(`ROBOLAB TECHNOLOGY, ${officialAddress}`);
 
   return (
@@ -92,103 +138,143 @@ export default function ContactPage() {
           </p>
         </div>
 
-        {/* 2. Unified 2-in-1 Architectural Split Card (Exact Equal Height) */}
-        <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/70 shadow-md shadow-slate-300/40 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-          {/* Left Panel: Satin Mineral Direct Contact Info (5 cols) */}
-          <div className="lg:col-span-5 bg-[#E4E9F0] p-8 md:p-10 lg:p-12 flex flex-col justify-between gap-10 border-b lg:border-b-0 lg:border-r border-slate-300/70">
-            <div className="space-y-8">
-              <div className="space-y-2">
-                <h2 className="text-xl font-black text-slate-900 tracking-tight">
+        {/* 2. Unified 2-in-1 Executive Split Card */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-lg shadow-slate-900/5 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Panel: Executive Dark Slate Direct Contact Info (5 cols) */}
+          <div className="lg:col-span-5 relative bg-[#0B1220] text-white p-8 md:p-10 lg:p-11 flex flex-col justify-between gap-10 overflow-hidden">
+            {/* Subtle Ambient Green Glow */}
+            <div className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#4D7C0F]/25 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-emerald-500/15 blur-3xl" />
+
+            <div className="relative z-10 space-y-8">
+              <div className="space-y-2.5">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[#A3E635] text-[10px] font-bold uppercase tracking-wider">
+                  <span className="w-2 h-2 rounded-full bg-[#84CC16] animate-pulse" />
+                  Réponse sous 24h ouvrées
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                   Coordonnées Directes
                 </h2>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Notre équipe commerciale et métrologique vous répond sous 24h ouvrées.
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Cliquez directement sur un numéro ou notre e-mail pour joindre
+                  notre équipe commerciale et métrologique.
                 </p>
               </div>
 
-              <div className="space-y-5">
-                {/* Email */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F8FAFC] border border-slate-300/70 flex items-center justify-center shrink-0">
-                    <Mail className="w-4 h-4 text-[#4D7C0F]" />
+              <div className="space-y-4">
+                {/* Clickable Email (Opens email composer directly) */}
+                <a
+                  href={`mailto:${contactEmail}?subject=${encodeURIComponent(
+                    "Demande d'information — ROBOLAB TECHNOLOGY"
+                  )}`}
+                  onClick={handleOpenEmail}
+                  className="group flex items-start gap-3.5 p-3 -mx-3 rounded-2xl hover:bg-white/5 transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 group-hover:bg-[#4D7C0F] transition-colors">
+                    <Mail className="w-4 h-4 text-[#A3E635] group-hover:text-white" />
                   </div>
-                  <div className="space-y-0.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                       E-mail officiel
                     </span>
-                    <strong className="font-mono text-xs text-slate-900">
-                      {siteConfig.contact.recipientEmail}
+                    <strong className="font-mono text-xs text-white group-hover:text-[#A3E635] transition-colors break-all block">
+                      {contactEmail}
                     </strong>
                   </div>
-                </div>
+                </a>
 
-                {/* Phone & WhatsApp */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F8FAFC] border border-slate-300/70 flex items-center justify-center shrink-0">
-                    <Phone className="w-4 h-4 text-[#4D7C0F]" />
+                {/* Clickable Phone & Landline */}
+                <div className="flex items-start gap-3.5 p-3 -mx-3 rounded-2xl hover:bg-white/5 transition-colors">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
+                    <Phone className="w-4 h-4 text-[#A3E635]" />
                   </div>
-                  <div className="space-y-0.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">
-                      Téléphone & WhatsApp
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Téléphone &amp; WhatsApp
                     </span>
-                    <strong className="text-xs text-slate-900 block">
-                      {siteConfig.contact.whatsappDisplay}
-                    </strong>
-                    <span className="text-[11px] text-slate-600 block">
-                      Fixe : {siteConfig.contact.phoneCasablanca}
-                    </span>
+                    <a
+                      href={`tel:${contactPhoneDisplay.replace(/[^0-9+]/g, "")}`}
+                      className="text-xs font-bold text-white hover:text-[#A3E635] transition-colors block"
+                    >
+                      {contactPhoneDisplay}
+                    </a>
+                    <a
+                      href={`tel:${contactLandline.replace(/[^0-9+]/g, "")}`}
+                      className="text-[11px] text-slate-300 hover:text-white transition-colors block"
+                    >
+                      Fixe : {contactLandline}
+                    </a>
                   </div>
                 </div>
 
                 {/* Hours */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F8FAFC] border border-slate-300/70 flex items-center justify-center shrink-0">
-                    <Clock className="w-4 h-4 text-[#4D7C0F]" />
+                <div className="flex items-start gap-3.5 p-3 -mx-3 rounded-2xl">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
+                    <Clock className="w-4 h-4 text-[#A3E635]" />
                   </div>
                   <div className="space-y-0.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                       Horaires d&apos;ouverture
                     </span>
-                    <p className="text-xs text-slate-800 font-medium leading-relaxed">
-                      Lundi – Vendredi : 09h00 – 18h00 <br />
-                      Samedi : 09h00 – 12h00
+                    <p className="text-xs text-slate-200 font-medium leading-relaxed">
+                      {contactHours ? (
+                        contactHours
+                      ) : (
+                        <>
+                          Lundi – Vendredi : 09h00 – 18h00 <br />
+                          Samedi : 09h00 – 12h00
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
 
-                {/* Address */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F8FAFC] border border-slate-300/70 flex items-center justify-center shrink-0">
-                    <MapPin className="w-4 h-4 text-[#4D7C0F]" />
+                {/* Clickable Address -> Google Maps */}
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Ouvrir l'adresse sur Google Maps"
+                  className="group flex items-start gap-3.5 p-3 -mx-3 rounded-2xl hover:bg-white/5 transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 group-hover:bg-[#4D7C0F] transition-colors">
+                    <MapPin className="w-4 h-4 text-[#A3E635] group-hover:text-white" />
                   </div>
                   <div className="space-y-0.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">
-                      Adresse Casablanca
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Siège Casablanca
                     </span>
-                    <p className="text-xs text-slate-800 font-medium leading-relaxed">
+                    <p className="text-xs text-slate-200 group-hover:text-[#A3E635] font-medium leading-relaxed transition-colors">
                       {officialAddress}
                     </p>
                   </div>
-                </div>
+                </a>
               </div>
             </div>
 
-            {/* Bottom Quick WhatsApp CTA */}
-            <div className="pt-6 border-t border-slate-300/70">
+            {/* Bottom 1-Click Actions */}
+            <div className="relative z-10 pt-5 border-t border-white/10 flex flex-col sm:flex-row lg:flex-col gap-2.5">
               <a
-                href={`https://wa.me/${siteConfig.contact.whatsapp}?text=Bonjour%20Robolab`}
+                href={`https://wa.me/${contactWhatsapp}?text=Bonjour%20Robolab`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 w-full py-3 px-5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-semibold text-xs shadow-2xs transition-colors"
+                className="inline-flex items-center justify-center gap-2 w-full py-3 px-5 rounded-xl bg-[#4D7C0F] hover:bg-[#5A9112] text-white font-bold text-xs shadow-sm transition-colors"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Contacter directement sur WhatsApp</span>
+                <span>Contacter sur WhatsApp</span>
+              </a>
+              <a
+                href={`tel:${contactPhoneDisplay.replace(/[^0-9+]/g, "")}`}
+                className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs transition-colors"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#A3E635]" />
+                <span>Appeler maintenant</span>
               </a>
             </div>
           </div>
 
-          {/* Right Panel: Crisp Pearl Contact Form (7 cols) */}
-          <div className="lg:col-span-7 bg-[#F8FAFC] p-8 md:p-10 lg:p-12">
+          {/* Right Panel: Crisp Pure-White Contact Form (7 cols) */}
+          <div className="lg:col-span-7 bg-white p-8 md:p-10 lg:p-12">
             <div className="mb-7">
               <h2 className="text-xl font-black text-slate-900 tracking-tight">
                 Formulaire de Contact & Renseignements
@@ -367,7 +453,7 @@ export default function ContactPage() {
         </div>
 
         {/* 3. Full-Width Panoramic Google Maps Showcase */}
-        <div className="bg-[#F8FAFC] rounded-3xl border border-slate-300/70 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
           <div className="w-full h-80 md:h-96 bg-slate-200">
             <iframe
               title="Localisation ROBOLAB TECHNOLOGY Casablanca"
@@ -379,7 +465,7 @@ export default function ContactPage() {
               referrerPolicy="no-referrer-when-downgrade"
             />
           </div>
-          <div className="px-6 py-4 bg-[#F8FAFC] border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="px-6 py-4 bg-white border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-slate-700">
               <MapPin className="w-4 h-4 text-[#4D7C0F] shrink-0" />
               <span>

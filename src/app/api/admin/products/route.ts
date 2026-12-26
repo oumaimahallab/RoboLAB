@@ -8,7 +8,13 @@ import { isAuthenticatedAdmin } from "@/lib/authServer";
 
 export async function GET() {
   try {
-    const products = getStoredProducts();
+    if (!(await isAuthenticatedAdmin())) {
+      return NextResponse.json(
+        { success: false, error: "Non autorisé. Authentification admin requise." },
+        { status: 401 }
+      );
+    }
+    const products = await getStoredProducts();
     return NextResponse.json({ success: true, products });
   } catch (error) {
     return NextResponse.json(
@@ -34,7 +40,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    const saved = addOrUpdateProduct(body);
+    const saved = await addOrUpdateProduct(body);
     return NextResponse.json({ success: true, product: saved });
   } catch (error) {
     return NextResponse.json(
@@ -61,7 +67,7 @@ export async function DELETE(req: Request) {
         { status: 400 }
       );
     }
-    const deleted = deleteStoredProduct(id);
+    const deleted = await deleteStoredProduct(id);
     return NextResponse.json({ success: deleted });
   } catch (error) {
     return NextResponse.json(

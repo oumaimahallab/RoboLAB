@@ -64,7 +64,10 @@ export default function Header() {
 
   // Close dropdown on route change
   useEffect(() => {
-    setCatalogueDropdownOpen(false);
+    const timer = window.setTimeout(() => {
+      setCatalogueDropdownOpen(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [pathname]);
 
   const handleMouseEnterCatalogue = () => {

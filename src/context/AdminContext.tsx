@@ -13,7 +13,7 @@ interface AdminContextType {
   // Backward compatibility: editMode is true when isAdmin && viewMode === "editor"
   editMode: boolean;
   setEditMode: (val: boolean) => void;
-  login: (token?: string) => void;
+  login: () => void;
   logout: () => Promise<void>;
   checkAuth: () => Promise<boolean>;
 
@@ -40,29 +40,26 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   const checkAuth = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch("/api/admin/auth/me");
+      const res = await fetch("/api/admin/auth/me", { cache: "no-store" });
       const data = await res.json();
       const authenticated = Boolean(data.authenticated);
       setIsAdmin(authenticated);
-      if (!authenticated) {
-        localStorage.removeItem("robolab_admin_session");
-      }
       return authenticated;
     } catch {
-      // Fallback check localStorage
-      const session = typeof window !== "undefined" ? localStorage.getItem("robolab_admin_session") : null;
-      setIsAdmin(!!session);
-      return !!session;
+      setIsAdmin(false);
+      return false;
     }
   }, []);
 
   useEffect(() => {
-    // Check saved viewMode
-    const savedMode = localStorage.getItem("robolab_admin_view_mode") as AdminViewMode;
-    if (savedMode === "client" || savedMode === "editor") {
-      setViewModeState(savedMode);
-    }
-    checkAuth();
+    const timer = window.setTimeout(() => {
+      const savedMode = localStorage.getItem("robolab_admin_view_mode") as AdminViewMode;
+      if (savedMode === "client" || savedMode === "editor") {
+        setViewModeState(savedMode);
+      }
+      void checkAuth();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [checkAuth]);
 
   const setViewMode = (mode: AdminViewMode) => {
@@ -79,10 +76,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     setViewMode(val ? "editor" : "client");
   };
 
-  const login = (token?: string) => {
-    if (token) {
-      localStorage.setItem("robolab_admin_session", token);
-    }
+  const login = () => {
     setIsAdmin(true);
     setViewMode("editor");
   };
@@ -93,7 +87,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.error("Erreur logout:", e);
     }
-    localStorage.removeItem("robolab_admin_session");
     localStorage.removeItem("robolab_admin_view_mode");
     setIsAdmin(false);
     setViewModeState("editor");

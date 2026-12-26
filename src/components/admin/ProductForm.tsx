@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +17,24 @@ import {
   ChevronUp,
   Zap,
 } from "lucide-react";
-import { Product } from "@/types";
+import { Product, Category } from "@/types";
+import { CATEGORIES } from "@/data/products";
+import { CATALOGUE_RUBRIQUES, CatalogueRubrique } from "@/data/catalogueRubriques";
+
+const LEGACY_CATEGORY_MAP: Record<string, string> = {
+  balances: "instruments",
+  optique: "instruments",
+  appareils: "equipements",
+  chimie: "produits-chimiques",
+  mobilier: "mobiliers-laboratoires",
+  consommables: "filtration",
+};
+
+function normalizeCategoryId(raw?: string): string {
+  if (!raw) return CATEGORIES[0].id;
+  if (CATEGORIES.some((c) => c.id === raw)) return raw;
+  return LEGACY_CATEGORY_MAP[raw] || CATEGORIES[0].id;
+}
 
 interface ProductFormProps {
   initialProduct?: Partial<Product>;
@@ -35,14 +52,41 @@ export default function ProductForm({
   const router = useRouter();
   const [showAdvanced, setShowAdvanced] = useState<boolean>(isEdit);
 
+  const initialCatId = normalizeCategoryId(initialProduct?.category);
+  const initialCatObj =
+    CATEGORIES.find((c) => c.id === initialCatId) || CATEGORIES[0];
+
+  const [categoriesList, setCategoriesList] = useState<Category[]>(CATEGORIES);
+  const [rubriquesList, setRubriquesList] =
+    useState<CatalogueRubrique[]>(CATALOGUE_RUBRIQUES);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/rubriques").then((r) => r.json()).catch(() => null),
+      fetch("/api/admin/categories").then((r) => r.json()).catch(() => null),
+    ]).then(([rubData, catData]) => {
+      if (!active) return;
+      if (rubData?.success && Array.isArray(rubData.rubriques) && rubData.rubriques.length > 0) {
+        setRubriquesList(rubData.rubriques);
+      }
+      if (catData?.success && Array.isArray(catData.categories) && catData.categories.length > 0) {
+        setCategoriesList(catData.categories);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const [formData, setFormData] = useState<Partial<Product>>({
     name: initialProduct?.name || "",
     reference: initialProduct?.reference || "",
-    brand: initialProduct?.brand || "Ohaus",
-    category: initialProduct?.category || "balances",
-    categoryLabel:
-      initialProduct?.categoryLabel || "Balances & Pesage de Précision",
-    subcategory: initialProduct?.subcategory || "Balances Analytiques (0.1 mg)",
+    brand: initialProduct?.brand || "",
+    category: initialCatObj.id,
+    categoryLabel: initialCatObj.name,
+    rubriqueId: initialProduct?.rubriqueId || "",
+    subcategory: initialProduct?.subcategory || initialCatObj.subcategories[0] || "Général",
     price: initialProduct?.price || "Sur devis",
     inStock:
       initialProduct?.inStock !== undefined ? initialProduct.inStock : true,
@@ -268,11 +312,10 @@ export default function ProductForm({
           {/* Marque */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Marque Fabricant *
+              Marque Fabricant (optionnel)
             </label>
             <input
               type="text"
-              required
               value={formData.brand}
               onChange={(e) =>
                 setFormData({ ...formData, brand: e.target.value })
@@ -291,37 +334,63 @@ export default function ProductForm({
               value={formData.category}
               onChange={(e) => {
                 const val = e.target.value;
-                const catMap: Record<string, string> = {
-                  balances: "Balances & Pesage de Précision",
-                  appareils: "Instruments & Appareils de Mesure",
-                  optique: "Optique & Microscopie",
-                  chimie: "Réactifs & Produits Chimiques",
-                  consommables: "Consommables & Verrerie de Laboratoire",
-                  mobilier: "Mobilier & Hottes de Sécurité",
-                };
+                const matched = categoriesList.find((c) => c.id === val);
+                const currentRub = rubriquesList.find(
+                  (r) => r.id === formData.rubriqueId
+                );
+                const keepRub = currentRub && currentRub.familyId === val;
                 setFormData({
                   ...formData,
                   category: val,
-                  categoryLabel: catMap[val] || val,
+                  categoryLabel: matched?.name || val,
+                  rubriqueId: keepRub ? formData.rubriqueId : undefined,
                 });
               }}
               className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
             >
-              <option value="balances">Balances &amp; Pesage de Précision</option>
-              <option value="appareils">
-                Instruments &amp; Appareils de Mesure
-              </option>
-              <option value="optique">Optique &amp; Microscopie</option>
-              <option value="chimie">Réactifs &amp; Produits Chimiques</option>
-              <option value="consommables">
-                Consommables &amp; Verrerie
-              </option>
-              <option value="mobilier">Mobilier &amp; Hottes</option>
+              {categoriesList.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Rubrique A-Z (filtrée automatiquement sur la catégorie choisie) */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              Rubrique A–Z (Index Catalogue)
+            </label>
+            <select
+              value={formData.rubriqueId || ""}
+              onChange={(e) => {
+                const rubId = e.target.value;
+                const matchedRub = rubriquesList.find((r) => r.id === rubId);
+                setFormData({
+                  ...formData,
+                  rubriqueId: rubId || undefined,
+                  ...(matchedRub ? { subcategory: matchedRub.name } : {}),
+                });
+              }}
+              className="w-full text-xs p-3 bg-white border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
+            >
+              <option value="">— Choisir une rubrique A–Z —</option>
+              {(() => {
+                const matching = rubriquesList.filter(
+                  (r) => r.familyId === formData.category
+                );
+                const listToShow = matching.length > 0 ? matching : rubriquesList;
+                return listToShow.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    [{r.letter}] {r.name}
+                  </option>
+                ));
+              })()}
             </select>
           </div>
 
           {/* Prix */}
-          <div>
+          <div className="md:col-span-2">
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Prix (MAD HT ou &quot;Sur devis&quot;)
             </label>
@@ -563,7 +632,7 @@ export default function ProductForm({
       </div>
 
       {/* Sticky Bottom Save Bar */}
-      <div className="sticky bottom-0 z-20 flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-300/80 shadow-lg">
+      <div className="mt-6 flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-white border border-slate-300/80 shadow-sm">
         {onCancel ? (
           <button
             type="button"

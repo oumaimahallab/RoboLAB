@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 import { isAuthenticatedAdmin } from "@/lib/authServer";
+import {
+  getStoredProducts,
+  getStoredCategories,
+  getStoredSiteSettings,
+  getStoredQuotes,
+  getStoredContacts,
+} from "@/lib/dataStore";
+import { getStoredBrands } from "@/lib/brandsStore";
+import { getStoredRubriques } from "@/lib/rubriquesStore";
+import { getDraftCmsContent, getPublishedCmsContent } from "@/lib/cmsStore";
+import { isNeonConfigured } from "@/lib/db";
 
 export async function GET() {
   if (!(await isAuthenticatedAdmin())) {
@@ -11,35 +20,44 @@ export async function GET() {
     );
   }
 
-  const dataDir = path.join(process.cwd(), "data");
-  const files = [
-    "products.json",
-    "brands.json",
-    "rubriques.json",
-    "quotes.json",
-    "contacts.json",
-    "settings.json",
-    "cms.json",
-  ];
+  const [
+    products,
+    categories,
+    brands,
+    rubriques,
+    quotes,
+    contacts,
+    siteSettings,
+    cmsPublished,
+    cmsDraft,
+  ] = await Promise.all([
+    getStoredProducts(),
+    getStoredCategories(),
+    getStoredBrands(),
+    getStoredRubriques(),
+    getStoredQuotes(),
+    getStoredContacts(),
+    getStoredSiteSettings(),
+    getPublishedCmsContent(),
+    getDraftCmsContent(),
+  ]);
 
-  const backup: Record<string, unknown> = {
+  const backup = {
     exportedAt: new Date().toISOString(),
     app: "ROBOLAB TECHNOLOGY",
-    data: {},
+    storage: isNeonConfigured() ? "neon-postgres" : "local-json",
+    data: {
+      products,
+      categories,
+      brands,
+      rubriques,
+      quotes,
+      contacts,
+      siteSettings,
+      cmsPublished,
+      cmsDraft,
+    },
   };
-
-  const payload: Record<string, unknown> = {};
-  for (const file of files) {
-    const fullPath = path.join(dataDir, file);
-    if (fs.existsSync(fullPath)) {
-      try {
-        payload[file] = JSON.parse(fs.readFileSync(fullPath, "utf-8"));
-      } catch {
-        // Skip malformed file
-      }
-    }
-  }
-  backup.data = payload;
 
   const dateTag = new Date().toISOString().slice(0, 10);
   return new NextResponse(JSON.stringify(backup, null, 2), {

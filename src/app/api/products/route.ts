@@ -3,8 +3,10 @@ import { getStoredProducts, getStoredCategories } from "@/lib/dataStore";
 
 export async function GET() {
   try {
-    const products = getStoredProducts();
-    const categories = getStoredCategories();
+    const [products, categories] = await Promise.all([
+      getStoredProducts(),
+      getStoredCategories(),
+    ]);
     return NextResponse.json({
       success: true,
       total: products.length,

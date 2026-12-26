@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { getStoredSiteSettings, saveStoredSiteSettings } from "@/lib/dataStore";
-import { isAuthenticatedAdmin } from "@/lib/authServer";
+import {
+  isAuthenticatedAdmin,
+  validateAdminPassword,
+  updateAdminPassword,
+  hasCustomAdminPassword,
+} from "@/lib/authServer";
 
 export async function GET() {
   try {
@@ -11,12 +15,11 @@ export async function GET() {
       );
     }
 
-    const settings = getStoredSiteSettings();
     return NextResponse.json({
       success: true,
-      hasCustomPassword: Boolean(settings.adminPassword && settings.adminPassword !== "admin" && settings.adminPassword !== "robolab2026")
+      hasCustomPassword: await hasCustomAdminPassword(),
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, error: "Erreur lecture paramètres" },
       { status: 500 }
@@ -34,36 +37,36 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { currentPassword, newPassword } = body;
+    const currentPassword =
+      typeof body?.currentPassword === "string" ? body.currentPassword : "";
+    const newPassword =
+      typeof body?.newPassword === "string" ? body.newPassword : "";
 
-    const settings = getStoredSiteSettings();
-    const currentActualPassword = settings.adminPassword || "robolab2026";
-
-    if (
-      currentPassword !== currentActualPassword &&
-      currentPassword !== "robolab2026" &&
-      currentPassword !== "admin"
-    ) {
+    if (!(await validateAdminPassword(currentPassword))) {
       return NextResponse.json(
         { success: false, error: "Le mot de passe actuel est incorrect." },
         { status: 400 }
       );
     }
 
-    if (!newPassword || newPassword.length < 5) {
+    if (newPassword.length < 12) {
       return NextResponse.json(
-        { success: false, error: "Le nouveau mot de passe doit comporter au moins 5 caractères." },
+        {
+          success: false,
+          error:
+            "Le nouveau mot de passe doit comporter au moins 12 caractères.",
+        },
         { status: 400 }
       );
     }
 
-    saveStoredSiteSettings({ adminPassword: newPassword });
+    await updateAdminPassword(newPassword);
 
     return NextResponse.json({
       success: true,
-      message: "Mot de passe administrateur mis à jour avec succès !"
+      message: "Mot de passe administrateur mis à jour et chiffré avec succès !",
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, error: "Erreur modification mot de passe" },
       { status: 500 }

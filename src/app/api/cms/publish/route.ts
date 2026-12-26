@@ -11,7 +11,7 @@ export async function POST() {
       );
     }
 
-    const published = publishCmsContent();
+    const published = await publishCmsContent();
 
     return NextResponse.json({
       success: true,
@@ -19,7 +19,7 @@ export async function POST() {
       publishedAt: published.publishedAt,
       content: published
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Erreur API CMS Publish :", error);
     return NextResponse.json(
       { success: false, error: "Erreur lors de la publication du CMS" },

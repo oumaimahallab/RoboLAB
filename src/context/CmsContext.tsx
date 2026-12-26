@@ -10,7 +10,7 @@ interface CmsContextType {
   activeDrawerSection: string | null;
   openDrawer: (sectionId: string) => void;
   closeDrawer: () => void;
-  updateSection: (sectionKey: keyof CmsContent, data: any) => Promise<boolean>;
+  updateSection: (sectionKey: keyof CmsContent, data: unknown) => Promise<boolean>;
   publishChanges: () => Promise<boolean>;
   isPublishing: boolean;
   hasUnpublishedChanges: boolean;
@@ -46,7 +46,10 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
   }, [isAdmin, editMode]);
 
   useEffect(() => {
-    fetchContent();
+    const timer = window.setTimeout(() => {
+      void fetchContent();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchContent]);
 
   const openDrawer = (sectionId: string) => {
@@ -58,7 +61,7 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
     setActiveDrawerSection(null);
   };
 
-  const updateSection = async (sectionKey: keyof CmsContent, data: any): Promise<boolean> => {
+  const updateSection = async (sectionKey: keyof CmsContent, data: unknown): Promise<boolean> => {
     const updatedContent = {
       ...content,
       [sectionKey]: data,

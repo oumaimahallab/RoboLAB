@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, verifyAdminSessionToken } from "./lib/authCrypto";
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Protect /api/admin/* endpoints
@@ -10,8 +10,7 @@ export async function middleware(req: NextRequest) {
     if (
       pathname === "/api/admin/auth/login" ||
       pathname === "/api/admin/auth/logout" ||
-      pathname === "/api/admin/auth/me" ||
-      pathname === "/api/admin/auth" // fallback compatibility
+      pathname === "/api/admin/auth/me"
     ) {
       return NextResponse.next();
     }
@@ -23,7 +22,7 @@ export async function middleware(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: "Accès refusé. Session administrateur requise."
+          error: "Accès refusé. Session administrateur requise.",
         },
         { status: 401 }
       );
@@ -64,5 +63,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"]
+  matcher: ["/admin/:path*", "/api/admin/:path*"],
 };

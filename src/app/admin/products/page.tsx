@@ -50,7 +50,8 @@ export default function AdminProductsPage() {
   const [notification, setNotification] = useState("");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       const stockParam = params.get("stock");
       if (stockParam === "outOfStock" || stockParam === "inStock") {
@@ -60,21 +61,25 @@ export default function AdminProductsPage() {
         setDrawerProduct(null);
         setDrawerOpen(true);
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Open slide-over when ?edit=<id> is passed from Ctrl+K search
   useEffect(() => {
     if (typeof window === "undefined" || products.length === 0) return;
-    const params = new URLSearchParams(window.location.search);
-    const editId = params.get("edit");
-    if (editId) {
-      const found = products.find((p) => p.id === editId || p.slug === editId);
-      if (found) {
-        setDrawerProduct(found);
-        setDrawerOpen(true);
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const editId = params.get("edit");
+      if (editId) {
+        const found = products.find((p) => p.id === editId || p.slug === editId);
+        if (found) {
+          setDrawerProduct(found);
+          setDrawerOpen(true);
+        }
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [products]);
 
   const loadProducts = async () => {
@@ -94,7 +99,10 @@ export default function AdminProductsPage() {
   };
 
   useEffect(() => {
-    loadProducts();
+    const timer = window.setTimeout(() => {
+      void loadProducts();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const flashNotification = (msg: string) => {
@@ -159,7 +167,9 @@ export default function AdminProductsPage() {
   const handleDuplicate = async (product: Product) => {
     setDuplicatingId(product.id);
     try {
-      const { id: _oldId, slug: _oldSlug, ...rest } = product as any;
+      const { id: _oldId, slug: _oldSlug, ...rest } = product;
+      void _oldId;
+      void _oldSlug;
       const suffix = Math.floor(100 + Math.random() * 900);
       const copyPayload = {
         ...rest,
@@ -342,7 +352,9 @@ export default function AdminProductsPage() {
           {/* Stock Filter */}
           <select
             value={stockFilter}
-            onChange={(e) => setStockFilter(e.target.value as any)}
+            onChange={(e) =>
+              setStockFilter(e.target.value as "all" | "inStock" | "outOfStock")
+            }
             className="text-xs p-2.5 bg-white border border-slate-300 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#4D7C0F]/30 focus:border-[#4D7C0F] focus:outline-none"
           >
             <option value="all">Tous les stocks</option>

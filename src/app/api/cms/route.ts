@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
       if (isAuth) {
         return NextResponse.json({
           success: true,
-          content: getDraftCmsContent(),
+          content: await getDraftCmsContent(),
           isDraft: true
         });
       }
@@ -25,10 +25,10 @@ export async function GET(req: NextRequest) {
     // Default: serve published version to public visitors
     return NextResponse.json({
       success: true,
-      content: getPublishedCmsContent(),
+      content: await getPublishedCmsContent(),
       isDraft: false
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Erreur API CMS GET :", error);
     return NextResponse.json(
       { success: false, error: "Erreur lecture CMS" },
@@ -47,14 +47,14 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const updated = saveDraftCmsContent(body);
+    const updated = await saveDraftCmsContent(body);
 
     return NextResponse.json({
       success: true,
       message: "Brouillon enregistré avec succès.",
       content: updated
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Erreur API CMS POST :", error);
     return NextResponse.json(
       { success: false, error: "Erreur enregistrement brouillon" },

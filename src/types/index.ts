@@ -13,8 +13,9 @@ export interface Product {
   name: string;
   slug: string;
   brand: string;
-  category: string; // e.g. "balances", "mesure", "verrerie", "appareils", "chimie", "mobilier"
+  category: string; // e.g. "produits-chimiques", "instruments", "mobiliers-laboratoires", "equipements", "securites-hygienes", "filtration"
   categoryLabel: string;
+  rubriqueId?: string; // Linked A-Z catalogue rubrique ID (e.g. "agitateurs", "balances")
   subcategory: string;
   reference: string;
   image: string;

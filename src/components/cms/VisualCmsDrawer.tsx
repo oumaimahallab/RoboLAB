@@ -27,6 +27,7 @@ export default function VisualCmsDrawer() {
     statusMessage
   } = useCms();
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [formData, setFormData] = useState<any>({});
   const [uploading, setUploading] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -34,31 +35,36 @@ export default function VisualCmsDrawer() {
   // Synchronize form data when the active section changes
   useEffect(() => {
     if (!activeDrawerSection) return;
-
-    if (activeDrawerSection === "hero") {
-      setFormData(content.hero);
-    } else if (activeDrawerSection === "header") {
-      setFormData(content.header);
-    } else if (activeDrawerSection === "categoryCards") {
-      setFormData(content.categoryCards);
-    } else if (activeDrawerSection === "pillars") {
-      setFormData(content.pillars);
-    } else if (activeDrawerSection === "ctaBanner") {
-      setFormData(content.ctaBanner);
-    } else if (activeDrawerSection === "footer") {
-      setFormData(content.footer);
-    }
+    const timer = window.setTimeout(() => {
+      if (activeDrawerSection === "hero") {
+        setFormData(content.hero);
+      } else if (activeDrawerSection === "header") {
+        setFormData(content.header);
+      } else if (activeDrawerSection === "categoryCards") {
+        setFormData(content.categoryCards as unknown as Record<string, unknown>);
+      } else if (activeDrawerSection === "pillars") {
+        setFormData(content.pillars);
+      } else if (activeDrawerSection === "ctaBanner") {
+        setFormData(content.ctaBanner);
+      } else if (activeDrawerSection === "footer") {
+        setFormData(content.footer);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [activeDrawerSection, content]);
 
   if (!activeDrawerSection) return null;
 
-  const handleFieldChange = (field: string, value: any) => {
-    setFormData((prev: any) => ({ ...prev, [field]: value }));
+  const handleFieldChange = (field: string, value: unknown) => {
+    setFormData((prev: Record<string, unknown>) => ({ ...prev, [field]: value }));
   };
 
   const handleSaveDraft = async () => {
     if (!activeDrawerSection) return;
-    const ok = await updateSection(activeDrawerSection as any, formData);
+    const ok = await updateSection(
+      activeDrawerSection as keyof typeof content,
+      formData
+    );
     if (ok) {
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 2500);
@@ -68,7 +74,7 @@ export default function VisualCmsDrawer() {
   const handlePublish = async () => {
     // Save draft first, then publish
     if (activeDrawerSection) {
-      await updateSection(activeDrawerSection as any, formData);
+      await updateSection(activeDrawerSection as keyof typeof content, formData);
     }
     await publishChanges();
   };
@@ -369,7 +375,7 @@ export default function VisualCmsDrawer() {
               </p>
 
               {Array.isArray(formData) &&
-                formData.map((cat: any, idx: number) => (
+                formData.map((cat: { id?: string; slug?: string; name?: string; description?: string }, idx: number) => (
                   <div key={cat.id || idx} className="p-3 bg-slate-900 rounded-2xl border border-slate-800 space-y-2">
                     <span className="text-[10px] font-bold text-lime-400 uppercase tracking-wider block">
                       Carte #{idx + 1} ({cat.slug})
@@ -435,7 +441,7 @@ export default function VisualCmsDrawer() {
               </div>
 
               {formData.items &&
-                formData.items.map((pillar: any, idx: number) => (
+                formData.items.map((pillar: { id?: string; title?: string; description?: string }, idx: number) => (
                   <div key={pillar.id || idx} className="p-3 bg-slate-900 rounded-2xl border border-slate-800 space-y-2">
                     <span className="text-[10px] font-bold text-lime-400">Pilier #{idx + 1}</span>
                     <input
@@ -536,27 +542,6 @@ export default function VisualCmsDrawer() {
                     type="text"
                     value={formData.phoneCasablanca || ""}
                     onChange={(e) => handleFieldChange("phoneCasablanca", e.target.value)}
-                    className="w-full p-2 bg-slate-900 border border-slate-750 rounded-lg text-white font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <span className="text-[10px] text-slate-400 block mb-0.5">Adresse Agadir</span>
-                  <input
-                    type="text"
-                    value={formData.addressAgadir || ""}
-                    onChange={(e) => handleFieldChange("addressAgadir", e.target.value)}
-                    className="w-full p-2 bg-slate-900 border border-slate-750 rounded-lg text-white"
-                  />
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 block mb-0.5">Fixe Agadir</span>
-                  <input
-                    type="text"
-                    value={formData.phoneAgadir || ""}
-                    onChange={(e) => handleFieldChange("phoneAgadir", e.target.value)}
                     className="w-full p-2 bg-slate-900 border border-slate-750 rounded-lg text-white font-mono"
                   />
                 </div>

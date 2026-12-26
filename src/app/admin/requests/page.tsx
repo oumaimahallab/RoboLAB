@@ -46,9 +46,38 @@ const QUICK_REPLIES = [
   },
 ];
 
+interface AdminRequestItem {
+  id: string;
+  type?: string;
+  quoteReference?: string;
+  fullName?: string;
+  name?: string;
+  company?: string;
+  clientIce?: string;
+  paymentMethod?: string;
+  phone?: string;
+  email?: string;
+  city?: string;
+  sector?: string;
+  subject?: string;
+  notes?: string;
+  message?: string;
+  status?: string;
+  createdAt?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  items?: Array<{
+    name?: string;
+    reference?: string;
+    quantity?: number;
+    product?: { name?: string; reference?: string };
+  }>;
+  totalItems?: number;
+}
+
 export default function AdminRequestsPage() {
-  const [quotes, setQuotes] = useState<any[]>([]);
-  const [contacts, setContacts] = useState<any[]>([]);
+  const [quotes, setQuotes] = useState<AdminRequestItem[]>([]);
+  const [contacts, setContacts] = useState<AdminRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "quotes" | "contacts">(
@@ -57,8 +86,8 @@ export default function AdminRequestsPage() {
   const [statusFilter, setStatusFilter] = useState<
     "pending" | "in_progress" | "done" | "all"
   >("all");
-  const [selectedItem, setSelectedItem] = useState<any | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [selectedItem, setSelectedItem] = useState<AdminRequestItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminRequestItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState("");
 
@@ -80,8 +109,8 @@ export default function AdminRequestsPage() {
 
         // Default to "À traiter" if there are pending requests
         const hasPending =
-          qList.some((q: any) => !q.status || q.status === "Nouveau") ||
-          cList.some((c: any) => !c.status || c.status === "Nouveau");
+          qList.some((q: AdminRequestItem) => !q.status || q.status === "Nouveau") ||
+          cList.some((c: AdminRequestItem) => !c.status || c.status === "Nouveau");
         setStatusFilter((prev) =>
           prev === "all" && hasPending ? "pending" : prev
         );
@@ -94,7 +123,10 @@ export default function AdminRequestsPage() {
   };
 
   useEffect(() => {
-    loadRequests();
+    const timer = window.setTimeout(() => {
+      void loadRequests();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const handleUpdateStatus = async (id: string, status: string) => {
@@ -115,7 +147,7 @@ export default function AdminRequestsPage() {
           prev.map((c) => (c.id === id ? { ...c, status } : c))
         );
         if (selectedItem?.id === id) {
-          setSelectedItem((prev: any) => (prev ? { ...prev, status } : null));
+          setSelectedItem((prev) => (prev ? { ...prev, status } : null));
         }
         flashToast(`Statut mis à jour : "${status}".`);
       }
@@ -216,7 +248,7 @@ export default function AdminRequestsPage() {
     return true;
   });
 
-  const getWhatsAppUrl = (item: any, customMsg?: string) => {
+  const getWhatsAppUrl = (item: AdminRequestItem, customMsg?: string) => {
     const cleanPhone = (item.phone || "").replace(/[^0-9]/g, "");
     const formattedPhone = cleanPhone.startsWith("0")
       ? `212${cleanPhone.slice(1)}`
@@ -231,7 +263,7 @@ export default function AdminRequestsPage() {
       : `https://wa.me/212679706224?text=${encodeURIComponent(msg)}`;
   };
 
-  const handleOpenOfficialQuote = (item: any) => {
+  const handleOpenOfficialQuote = (item: AdminRequestItem) => {
     const html = buildRobolabQuoteHtml(
       {
         quoteReference: item.quoteReference || item.id || "RB-DEV",
@@ -275,7 +307,7 @@ export default function AdminRequestsPage() {
       "Date",
       "Message",
     ];
-    const escapeCell = (val: any) =>
+    const escapeCell = (val: unknown) =>
       `"${String(val ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
     const rows = filteredRequests.map((r) =>
       [
@@ -365,7 +397,11 @@ export default function AdminRequestsPage() {
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setStatusFilter(tab.key as any)}
+                onClick={() =>
+                  setStatusFilter(
+                    tab.key as "pending" | "in_progress" | "done" | "all"
+                  )
+                }
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                   statusFilter === tab.key
                     ? "bg-[#4D7C0F] text-white shadow-2xs"
@@ -647,7 +683,7 @@ export default function AdminRequestsPage() {
                     Équipements demandés ({selectedItem.items.length})
                   </h4>
                   <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100">
-                    {selectedItem.items.map((prod: any, i: number) => (
+                    {selectedItem.items.map((prod, i: number) => (
                       <div
                         key={i}
                         className="px-4 py-3 flex items-center justify-between text-xs"

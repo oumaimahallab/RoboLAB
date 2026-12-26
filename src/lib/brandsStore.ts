@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { ensureNeonSchema, getNeonSql, isNeonConfigured } from "./db";
 
 export interface BrandItem {
   id: string;
@@ -64,20 +65,49 @@ function slugifyId(text: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
-export function getStoredBrands(): BrandItem[] {
-  ensureDataDir();
+function readLocalBrands(): BrandItem[] {
   try {
     if (fs.existsSync(BRANDS_FILE)) {
-      const raw = fs.readFileSync(BRANDS_FILE, "utf-8");
-      const parsed = JSON.parse(raw) as BrandItem[];
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
+      const parsed = JSON.parse(fs.readFileSync(BRANDS_FILE, "utf-8")) as BrandItem[];
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (err) {
     console.error("Erreur lecture data/brands.json:", err);
   }
+  return DEFAULT_BRANDS;
+}
 
+export async function getStoredBrands(): Promise<BrandItem[]> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`
+      SELECT id, name, src FROM brands ORDER BY sort_order ASC, created_at DESC
+    `;
+    if (rows.length > 0) {
+      return rows.map((r) => ({
+        id: String(r.id),
+        name: String(r.name),
+        src: String(r.src),
+      }));
+    }
+
+    const seed = readLocalBrands();
+    for (let i = 0; i < seed.length; i++) {
+      const b = seed[i];
+      await sql`
+        INSERT INTO brands (id, name, src, sort_order)
+        VALUES (${b.id}, ${b.name}, ${b.src}, ${i})
+        ON CONFLICT (id) DO NOTHING
+      `;
+    }
+    return seed;
+  }
+
+  ensureDataDir();
+  if (fs.existsSync(BRANDS_FILE)) {
+    return readLocalBrands();
+  }
   try {
     fs.writeFileSync(BRANDS_FILE, JSON.stringify(DEFAULT_BRANDS, null, 2), "utf-8");
   } catch (err) {
@@ -86,10 +116,27 @@ export function getStoredBrands(): BrandItem[] {
   return DEFAULT_BRANDS;
 }
 
-export function saveStoredBrands(brands: BrandItem[]): boolean {
+export async function saveStoredBrands(brands: BrandItem[]): Promise<boolean> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`DELETE FROM brands`;
+    for (let i = 0; i < brands.length; i++) {
+      const b = brands[i];
+      await sql`
+        INSERT INTO brands (id, name, src, sort_order)
+        VALUES (${b.id}, ${b.name}, ${b.src}, ${i})
+        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, src = EXCLUDED.src, sort_order = EXCLUDED.sort_order
+      `;
+    }
+    return true;
+  }
+
   ensureDataDir();
   try {
-    fs.writeFileSync(BRANDS_FILE, JSON.stringify(brands, null, 2), "utf-8");
+    const tmpPath = `${BRANDS_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(brands, null, 2), "utf-8");
+    fs.renameSync(tmpPath, BRANDS_FILE);
     return true;
   } catch (err) {
     console.error("Erreur sauvegarde data/brands.json:", err);
@@ -97,8 +144,8 @@ export function saveStoredBrands(brands: BrandItem[]): boolean {
   }
 }
 
-export function addBrand(input: { name: string; src: string }): BrandItem {
-  const list = getStoredBrands();
+export async function addBrand(input: { name: string; src: string }): Promise<BrandItem> {
+  const list = await getStoredBrands();
   const name = input.name.trim();
   const src = input.src.trim();
 
@@ -111,13 +158,61 @@ export function addBrand(input: { name: string; src: string }): BrandItem {
   }
 
   const created: BrandItem = { id, name, src };
+
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`UPDATE brands SET sort_order = sort_order + 1`;
+    await sql`
+      INSERT INTO brands (id, name, src, sort_order)
+      VALUES (${created.id}, ${created.name}, ${created.src}, 0)
+    `;
+    return created;
+  }
+
   const next = [created, ...list];
-  saveStoredBrands(next);
+  await saveStoredBrands(next);
   return created;
 }
 
-export function deleteBrand(id: string): boolean {
-  const list = getStoredBrands();
+export async function updateBrand(
+  id: string,
+  input: { name: string; src: string }
+): Promise<BrandItem | null> {
+  const updated: BrandItem = {
+    id,
+    name: input.name.trim(),
+    src: input.src.trim(),
+  };
+
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`
+      UPDATE brands SET name = ${updated.name}, src = ${updated.src}
+      WHERE id = ${id}
+      RETURNING id
+    `;
+    return rows.length > 0 ? updated : null;
+  }
+
+  const list = await getStoredBrands();
+  const idx = list.findIndex((b) => b.id === id);
+  if (idx === -1) return null;
+  list[idx] = updated;
+  await saveStoredBrands(list);
+  return updated;
+}
+
+export async function deleteBrand(id: string): Promise<boolean> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`DELETE FROM brands WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
+  }
+
+  const list = await getStoredBrands();
   const next = list.filter((b) => b.id !== id);
   if (next.length === list.length) return false;
   return saveStoredBrands(next);

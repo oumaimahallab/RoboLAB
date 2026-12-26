@@ -4,7 +4,7 @@ import { getStoredBrands } from "@/lib/brandsStore";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const brands = getStoredBrands();
+  const brands = await getStoredBrands();
   return NextResponse.json(
     { success: true, total: brands.length, brands },
     {

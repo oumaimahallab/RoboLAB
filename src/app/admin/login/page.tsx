@@ -39,7 +39,7 @@ export default function AdminLoginPage() {
       const data = await res.json();
 
       if (data.success) {
-        login(data.token);
+        login();
         router.push("/admin/dashboard");
       } else {
         setError(data.error || "Mot de passe administrateur incorrect.");

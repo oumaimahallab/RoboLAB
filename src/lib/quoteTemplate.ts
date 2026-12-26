@@ -58,7 +58,25 @@ function formatDateFr(dateInput?: Date | string): string {
   return `${dd} / ${mm} / ${yyyy}`;
 }
 
-export function normalizeQuoteItems(rawItems: any[]): QuoteTemplateItem[] {
+interface RawQuoteItemLike {
+  product?: {
+    name?: string;
+    brand?: string;
+    reference?: string;
+    price?: string | number;
+    inStock?: boolean;
+  };
+  name?: string;
+  reference?: string;
+  selectedVariant?: string;
+  emb?: string;
+  quantity?: number | string;
+  unitPriceHt?: number | string | null;
+  price?: string | number;
+  delay?: string;
+}
+
+export function normalizeQuoteItems(rawItems: unknown[]): QuoteTemplateItem[] {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     return [
       {
@@ -72,12 +90,13 @@ export function normalizeQuoteItems(rawItems: any[]): QuoteTemplateItem[] {
     ];
   }
 
-  return rawItems.map((it: any) => {
+  return rawItems.map((raw) => {
+    const it = (raw ?? {}) as RawQuoteItemLike;
     const prod = it.product || it;
     const baseName = prod?.name || it.name || "Équipement de laboratoire";
-    const brand = prod?.brand ? ` (${prod.brand})` : "";
+    const brand = it.product?.brand ? ` (${it.product.brand})` : "";
     const variant = it.selectedVariant ? ` — ${it.selectedVariant}` : "";
-    const inStock = prod?.inStock !== false;
+    const inStock = it.product?.inStock !== false;
 
     return {
       code: prod?.reference || it.reference || "—",

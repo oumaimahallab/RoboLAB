@@ -72,10 +72,10 @@ export default function AdminLayout({
         const quotes = Array.isArray(data.quotes) ? data.quotes : [];
         const contacts = Array.isArray(data.contacts) ? data.contacts : [];
         const pendingQuotes = quotes.filter(
-          (q: any) => !q.status || q.status === "Nouveau"
+          (q: { status?: string }) => !q.status || q.status === "Nouveau"
         ).length;
         const pendingContacts = contacts.filter(
-          (c: any) => !c.status || c.status === "Nouveau"
+          (c: { status?: string }) => !c.status || c.status === "Nouveau"
         ).length;
         setPendingCount(pendingQuotes + pendingContacts);
       })
@@ -135,9 +135,9 @@ export default function AdminLayout({
     },
     {
       name: "Catalogue",
-      href: "/admin/products",
-      icon: Package,
-      matchPaths: ["/admin/products", "/admin/rubriques", "/admin/brands"],
+      href: "/admin/rubriques",
+      icon: Layers,
+      matchPaths: ["/admin/rubriques", "/admin/brands", "/admin/products"],
     },
     {
       name: "Mon Site",
@@ -433,12 +433,6 @@ export default function AdminLayout({
           <div className="bg-white border-b border-slate-200/80 px-4 sm:px-8">
             <div className="max-w-7xl mx-auto flex items-center gap-1 overflow-x-auto">
               {[
-                {
-                  href: "/admin/products",
-                  label: "Produits",
-                  icon: Package,
-                  active: pathname?.startsWith("/admin/products"),
-                },
                 {
                   href: "/admin/rubriques",
                   label: "Rubriques A–Z",

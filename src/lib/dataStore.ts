@@ -1,13 +1,19 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { Product, Category } from "@/types";
 import { PRODUCTS, CATEGORIES } from "@/data/products";
 import { siteConfig } from "@/config/site";
+import { ensureNeonSchema, getKv, getNeonSql, isNeonConfigured, setKv } from "./db";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
 const CATEGORIES_FILE = path.join(DATA_DIR, "categories.json");
 const CONTENT_FILE = path.join(DATA_DIR, "site-content.json");
+const QUOTES_FILE = path.join(DATA_DIR, "quotes.json");
+const CONTACTS_FILE = path.join(DATA_DIR, "contacts.json");
+
+const NEON_SETTINGS_KEY = "site_settings";
 
 function ensureDirectoryExists() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -15,30 +21,82 @@ function ensureDirectoryExists() {
   }
 }
 
-export function getStoredProducts(): Product[] {
+function writeJsonAtomic(filePath: string, data: unknown): void {
   ensureDirectoryExists();
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf-8");
+  fs.renameSync(tmpPath, filePath);
+}
+
+function readLocalJson<T>(filePath: string, fallback: T): T {
   try {
-    if (fs.existsSync(PRODUCTS_FILE)) {
-      const content = fs.readFileSync(PRODUCTS_FILE, "utf-8");
-      return JSON.parse(content) as Product[];
+    if (fs.existsSync(filePath)) {
+      return JSON.parse(fs.readFileSync(filePath, "utf-8")) as T;
     }
-  } catch (error) {
-    console.error("Erreur lecture data/products.json :", error);
+  } catch (err) {
+    console.error(`Erreur lecture ${filePath}:`, err);
+  }
+  return fallback;
+}
+
+// ============================================================
+// PRODUCTS
+// ============================================================
+
+export async function getStoredProducts(): Promise<Product[]> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`
+      SELECT data FROM products ORDER BY sort_order ASC, updated_at DESC
+    `;
+    if (rows.length > 0) {
+      return rows.map((r) => r.data as Product);
+    }
+
+    // Seed Neon on first run from local JSON or default PRODUCTS
+    const seed = readLocalJson<Product[]>(PRODUCTS_FILE, PRODUCTS);
+    for (let i = 0; i < seed.length; i++) {
+      const p = seed[i];
+      await sql`
+        INSERT INTO products (id, data, sort_order, updated_at)
+        VALUES (${p.id}, ${JSON.stringify(p)}::jsonb, ${i}, NOW())
+        ON CONFLICT (id) DO NOTHING
+      `;
+    }
+    return seed;
   }
 
-  // Initialisation à partir des données par défaut
+  ensureDirectoryExists();
+  if (fs.existsSync(PRODUCTS_FILE)) {
+    return readLocalJson<Product[]>(PRODUCTS_FILE, PRODUCTS);
+  }
   try {
-    fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(PRODUCTS, null, 2), "utf-8");
+    writeJsonAtomic(PRODUCTS_FILE, PRODUCTS);
   } catch (err) {
     console.error("Erreur écriture initiale data/products.json :", err);
   }
   return PRODUCTS;
 }
 
-export function saveStoredProducts(products: Product[]): boolean {
-  ensureDirectoryExists();
+export async function saveStoredProducts(products: Product[]): Promise<boolean> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`DELETE FROM products`;
+    for (let i = 0; i < products.length; i++) {
+      const p = products[i];
+      await sql`
+        INSERT INTO products (id, data, sort_order, updated_at)
+        VALUES (${p.id}, ${JSON.stringify(p)}::jsonb, ${i}, NOW())
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, sort_order = EXCLUDED.sort_order, updated_at = NOW()
+      `;
+    }
+    return true;
+  }
+
   try {
-    fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(products, null, 2), "utf-8");
+    writeJsonAtomic(PRODUCTS_FILE, products);
     return true;
   } catch (error) {
     console.error("Erreur sauvegarde data/products.json :", error);
@@ -46,8 +104,8 @@ export function saveStoredProducts(products: Product[]): boolean {
   }
 }
 
-export function addOrUpdateProduct(product: Partial<Product>): Product {
-  const products = getStoredProducts();
+export async function addOrUpdateProduct(product: Partial<Product>): Promise<Product> {
+  const products = await getStoredProducts();
   const now = Date.now();
 
   if (product.id) {
@@ -56,19 +114,28 @@ export function addOrUpdateProduct(product: Partial<Product>): Product {
       const updated: Product = {
         ...products[index],
         ...product,
-        // s'assurer que les tableaux existent
         specifications: product.specifications || products[index].specifications || [],
         features: product.features || products[index].features || [],
-        applications: product.applications || products[index].applications || []
+        applications: product.applications || products[index].applications || [],
       } as Product;
-      products[index] = updated;
-      saveStoredProducts(products);
+
+      if (isNeonConfigured()) {
+        await ensureNeonSchema();
+        const sql = getNeonSql();
+        await sql`
+          INSERT INTO products (id, data, sort_order, updated_at)
+          VALUES (${updated.id}, ${JSON.stringify(updated)}::jsonb, ${index}, NOW())
+          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+        `;
+      } else {
+        products[index] = updated;
+        await saveStoredProducts(products);
+      }
       return updated;
     }
   }
 
-  // Nouveau produit
-  const newId = product.id || `prod_${now}`;
+  const newId = product.id || `prod_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
   const slug =
     product.slug ||
     (product.name || `produit-${now}`)
@@ -80,9 +147,10 @@ export function addOrUpdateProduct(product: Partial<Product>): Product {
     id: newId,
     name: product.name || "Nouveau Produit",
     slug,
-    brand: product.brand || "Marque Partenaire",
-    category: product.category || "appareils",
-    categoryLabel: product.categoryLabel || "Équipements & Appareils",
+    brand: product.brand?.trim() || "",
+    category: product.category || "equipements",
+    categoryLabel: product.categoryLabel || "Équipements",
+    ...(product.rubriqueId ? { rubriqueId: product.rubriqueId } : {}),
     subcategory: product.subcategory || "Général",
     reference: product.reference || `REF-${Math.floor(1000 + Math.random() * 9000)}`,
     image: product.image || "/images/placeholder-lab.jpg",
@@ -94,16 +162,34 @@ export function addOrUpdateProduct(product: Partial<Product>): Product {
     isNew: product.isNew !== undefined ? product.isNew : true,
     specifications: product.specifications || [],
     features: product.features || [],
-    applications: product.applications || ["Contrôle Qualité", "Recherche"]
+    applications: product.applications || ["Contrôle Qualité", "Recherche"],
   };
 
-  products.unshift(newProduct);
-  saveStoredProducts(products);
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`UPDATE products SET sort_order = sort_order + 1`;
+    await sql`
+      INSERT INTO products (id, data, sort_order, updated_at)
+      VALUES (${newProduct.id}, ${JSON.stringify(newProduct)}::jsonb, 0, NOW())
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, sort_order = 0, updated_at = NOW()
+    `;
+  } else {
+    products.unshift(newProduct);
+    await saveStoredProducts(products);
+  }
   return newProduct;
 }
 
-export function deleteStoredProduct(id: string): boolean {
-  const products = getStoredProducts();
+export async function deleteStoredProduct(id: string): Promise<boolean> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`DELETE FROM products WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
+  }
+
+  const products = await getStoredProducts();
   const filtered = products.filter((p) => p.id !== id);
   if (filtered.length !== products.length) {
     return saveStoredProducts(filtered);
@@ -111,24 +197,114 @@ export function deleteStoredProduct(id: string): boolean {
   return false;
 }
 
-export function getStoredCategories(): Category[] {
-  ensureDirectoryExists();
-  try {
-    if (fs.existsSync(CATEGORIES_FILE)) {
-      const content = fs.readFileSync(CATEGORIES_FILE, "utf-8");
-      return JSON.parse(content) as Category[];
+// ============================================================
+// CATEGORIES
+// ============================================================
+
+export async function getStoredCategories(): Promise<Category[]> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`SELECT data FROM categories ORDER BY sort_order ASC`;
+    if (rows.length > 0) {
+      return rows.map((r) => r.data as Category);
     }
-  } catch (error) {
-    console.error("Erreur lecture categories.json :", error);
+
+    const seed = readLocalJson<Category[]>(CATEGORIES_FILE, CATEGORIES);
+    for (let i = 0; i < seed.length; i++) {
+      const c = seed[i];
+      await sql`
+        INSERT INTO categories (id, data, sort_order)
+        VALUES (${c.id}, ${JSON.stringify(c)}::jsonb, ${i})
+        ON CONFLICT (id) DO NOTHING
+      `;
+    }
+    return seed;
   }
 
+  ensureDirectoryExists();
+  if (fs.existsSync(CATEGORIES_FILE)) {
+    return readLocalJson<Category[]>(CATEGORIES_FILE, CATEGORIES);
+  }
   try {
-    fs.writeFileSync(CATEGORIES_FILE, JSON.stringify(CATEGORIES, null, 2), "utf-8");
+    writeJsonAtomic(CATEGORIES_FILE, CATEGORIES);
   } catch (err) {
     console.error("Erreur initialisation categories.json :", err);
   }
   return CATEGORIES;
 }
+
+function slugifyCategoryId(text: string): string {
+  return text
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+export async function addStoredCategory(input: {
+  name: string;
+  description?: string;
+}): Promise<Category> {
+  const existing = await getStoredCategories();
+  const cleanName = input.name.trim();
+  const baseSlug = slugifyCategoryId(cleanName) || `famille-${Date.now()}`;
+  let uniqueId = baseSlug;
+  let counter = 2;
+  while (existing.some((c) => c.id === uniqueId || c.slug === uniqueId)) {
+    uniqueId = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+
+  const created: Category = {
+    id: uniqueId,
+    name: cleanName,
+    slug: uniqueId,
+    description:
+      input.description?.trim() ||
+      `Gamme complète ${cleanName} pour laboratoires scientifiques et industriels.`,
+    image: "/images/hero-lab-modern.jpg",
+    iconName: "Layers",
+    itemCount: 0,
+    subcategories: [],
+  };
+
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`
+      INSERT INTO categories (id, data, sort_order)
+      VALUES (${created.id}, ${JSON.stringify(created)}::jsonb, ${existing.length})
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data
+    `;
+    return created;
+  }
+
+  const next = [...existing, created];
+  writeJsonAtomic(CATEGORIES_FILE, next);
+  return created;
+}
+
+export async function deleteStoredCategory(id: string): Promise<boolean> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`DELETE FROM categories WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
+  }
+
+  const existing = await getStoredCategories();
+  const filtered = existing.filter((c) => c.id !== id);
+  if (filtered.length === existing.length) return false;
+  writeJsonAtomic(CATEGORIES_FILE, filtered);
+  return true;
+}
+
+// ============================================================
+// SITE SETTINGS (no adminPassword stored here!)
+// ============================================================
 
 export interface SiteSettings {
   contactPhone: string;
@@ -136,25 +312,55 @@ export interface SiteSettings {
   contactWhatsApp: string;
   contactEmail: string;
   phoneCasablanca: string;
-  phoneAgadir: string;
   hours: string;
   heroHeadline: string;
   heroHighlight: string;
   heroSubheadline: string;
   statReferences: string;
   statDelivery: string;
-  adminPassword?: string;
+  aboutTitle: string;
+  aboutHighlight: string;
+  aboutIntro: string;
+  aboutMissionTitle: string;
+  aboutMissionText: string;
+  aboutStatClients: string;
+  aboutStatBrands: string;
+  addressCasablanca: string;
+  footerAbout: string;
+  footerCopyright: string;
 }
 
-export function getStoredSiteSettings(): SiteSettings {
-  ensureDirectoryExists();
-  const defaults: SiteSettings = {
+const ALLOWED_SITE_SETTINGS_KEYS: ReadonlyArray<keyof SiteSettings> = [
+  "contactPhone",
+  "contactMobile",
+  "contactWhatsApp",
+  "contactEmail",
+  "phoneCasablanca",
+  "hours",
+  "heroHeadline",
+  "heroHighlight",
+  "heroSubheadline",
+  "statReferences",
+  "statDelivery",
+  "aboutTitle",
+  "aboutHighlight",
+  "aboutIntro",
+  "aboutMissionTitle",
+  "aboutMissionText",
+  "aboutStatClients",
+  "aboutStatBrands",
+  "addressCasablanca",
+  "footerAbout",
+  "footerCopyright",
+];
+
+function getDefaultSiteSettings(): SiteSettings {
+  return {
     contactPhone: siteConfig.contact.phoneDisplay,
     contactMobile: siteConfig.contact.mobile,
     contactWhatsApp: siteConfig.contact.whatsapp,
     contactEmail: siteConfig.contact.recipientEmail,
     phoneCasablanca: siteConfig.contact.phoneCasablanca,
-    phoneAgadir: siteConfig.contact.phoneAgadir,
     hours: siteConfig.hours,
     heroHeadline: "Matériel, Consommables & Équipements de",
     heroHighlight: "Laboratoire",
@@ -162,34 +368,249 @@ export function getStoredSiteSettings(): SiteSettings {
       "Distribution d'instruments scientifiques de haute précision, balances d'analyse, verrerie technique, réactifs et consommables. Devis officiel sous 24h ouvrées et livraison partout au Maroc.",
     statReferences: "2 500+",
     statDelivery: "24 / 48h",
-    adminPassword: "admin"
+    aboutTitle: "L'excellence analytique et logistique au service des",
+    aboutHighlight: "laboratoires",
+    aboutIntro:
+      "Acteur de référence au Maroc en équipements scientifiques, métrologie de précision et réactifs analytiques, ROBOLAB accompagne les laboratoires industriels, pharmaceutiques et de recherche avec rigueur.",
+    aboutMissionTitle: "Des standards internationaux pour la fiabilité de vos analyses",
+    aboutMissionText:
+      "Face aux exigences strictes des référentiels internationaux (ISO 17025, BPF, HACCP, ONSSA) dans l'agroalimentaire, la pharmacie, les mines et la chimie, ROBOLAB garantit à chaque laboratoire des instruments certifiés, pérennes et immédiatement opérationnels.",
+    aboutStatClients: "450+",
+    aboutStatBrands: "85+",
+    addressCasablanca:
+      siteConfig.branches[0]?.address ||
+      "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390",
+    footerAbout:
+      "Votre partenaire au Maroc en équipements de laboratoire, métrologie de précision, verrerie certifiée et réactifs analytiques.",
+    footerCopyright: "© 2026 ROBOLAB TECHNOLOGY SARL. Tous droits réservés.",
   };
+}
 
-  try {
-    if (fs.existsSync(CONTENT_FILE)) {
-      const content = fs.readFileSync(CONTENT_FILE, "utf-8");
-      return { ...defaults, ...JSON.parse(content) };
+export function pickSafeSiteSettings(raw: Record<string, unknown>): Partial<SiteSettings> {
+  const safe: Partial<SiteSettings> = {};
+  for (const key of ALLOWED_SITE_SETTINGS_KEYS) {
+    if (typeof raw[key] === "string") {
+      safe[key] = raw[key] as string;
     }
-  } catch (error) {
-    console.error("Erreur lecture site-content.json :", error);
+  }
+  return safe;
+}
+
+export async function getStoredSiteSettings(): Promise<SiteSettings> {
+  const defaults = getDefaultSiteSettings();
+
+  if (isNeonConfigured()) {
+    const existing = await getKv<Partial<SiteSettings>>(NEON_SETTINGS_KEY);
+    if (existing) {
+      return { ...defaults, ...pickSafeSiteSettings(existing as Record<string, unknown>) };
+    }
+    const localRaw = readLocalJson<Record<string, unknown>>(CONTENT_FILE, {});
+    const merged = { ...defaults, ...pickSafeSiteSettings(localRaw) };
+    await setKv(NEON_SETTINGS_KEY, merged);
+    return merged;
   }
 
+  ensureDirectoryExists();
+  if (fs.existsSync(CONTENT_FILE)) {
+    const raw = readLocalJson<Record<string, unknown>>(CONTENT_FILE, {});
+    return { ...defaults, ...pickSafeSiteSettings(raw) };
+  }
   try {
-    fs.writeFileSync(CONTENT_FILE, JSON.stringify(defaults, null, 2), "utf-8");
+    writeJsonAtomic(CONTENT_FILE, defaults);
   } catch (err) {
     console.error("Erreur initialisation site-content.json :", err);
   }
   return defaults;
 }
 
-export function saveStoredSiteSettings(settings: Partial<SiteSettings>): SiteSettings {
-  ensureDirectoryExists();
-  const current = getStoredSiteSettings();
-  const updated = { ...current, ...settings };
+export async function saveStoredSiteSettings(
+  settings: Partial<SiteSettings>
+): Promise<SiteSettings> {
+  const safePatch = pickSafeSiteSettings(settings as Record<string, unknown>);
+  const current = await getStoredSiteSettings();
+  const updated: SiteSettings = { ...current, ...safePatch };
+
+  if (isNeonConfigured()) {
+    await setKv(NEON_SETTINGS_KEY, updated);
+    return updated;
+  }
+
   try {
-    fs.writeFileSync(CONTENT_FILE, JSON.stringify(updated, null, 2), "utf-8");
+    // Preserve any CMS fields in local site-content.json while stripping adminPassword
+    const existingRaw = readLocalJson<Record<string, unknown>>(CONTENT_FILE, {});
+    delete existingRaw.adminPassword;
+    writeJsonAtomic(CONTENT_FILE, { ...existingRaw, ...updated });
   } catch (error) {
     console.error("Erreur sauvegarde site-content.json :", error);
   }
   return updated;
+}
+
+// ============================================================
+// QUOTES & CONTACTS
+// ============================================================
+
+export interface StoredQuote {
+  id: string;
+  quoteReference: string;
+  fullName: string;
+  company: string;
+  clientIce?: string;
+  paymentMethod?: string;
+  phone: string;
+  email: string;
+  city: string;
+  sector: string;
+  notes: string;
+  items: unknown[];
+  attachmentUrl?: string;
+  attachmentName?: string;
+  totalItems: number;
+  status: string;
+  createdAt: string;
+  recipientEmail: string;
+}
+
+export interface StoredContact {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+  city: string;
+  subject: string;
+  message: string;
+  createdAt: string;
+  recipientEmail: string;
+}
+
+export async function getStoredQuotes(): Promise<StoredQuote[]> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`
+      SELECT data FROM quotes ORDER BY created_at DESC
+    `;
+    return rows.map((r) => r.data as StoredQuote);
+  }
+  return readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
+}
+
+export async function saveStoredQuote(quote: StoredQuote): Promise<void> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`
+      INSERT INTO quotes (id, quote_reference, status, data, created_at)
+      VALUES (
+        ${quote.id},
+        ${quote.quoteReference},
+        ${quote.status},
+        ${JSON.stringify(quote)}::jsonb,
+        ${quote.createdAt}::timestamptz
+      )
+      ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, data = EXCLUDED.data
+    `;
+    return;
+  }
+
+  const quotes = readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
+  quotes.unshift(quote);
+  writeJsonAtomic(QUOTES_FILE, quotes);
+}
+
+export async function updateStoredQuoteStatus(
+  id: string,
+  status: string
+): Promise<StoredQuote | null> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`
+      SELECT id, data FROM quotes WHERE id = ${id} OR quote_reference = ${id} LIMIT 1
+    `;
+    if (rows.length === 0) return null;
+    const current = rows[0].data as StoredQuote;
+    const updated: StoredQuote = { ...current, status };
+    await sql`
+      UPDATE quotes
+      SET status = ${status}, data = ${JSON.stringify(updated)}::jsonb
+      WHERE id = ${rows[0].id as string}
+    `;
+    return updated;
+  }
+
+  const quotes = readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
+  const idx = quotes.findIndex((q) => q.id === id || q.quoteReference === id);
+  if (idx === -1) return null;
+  quotes[idx].status = status;
+  writeJsonAtomic(QUOTES_FILE, quotes);
+  return quotes[idx];
+}
+
+export async function getStoredContacts(): Promise<StoredContact[]> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    const rows = await sql`
+      SELECT data FROM contacts ORDER BY created_at DESC
+    `;
+    return rows.map((r) => r.data as StoredContact);
+  }
+  return readLocalJson<StoredContact[]>(CONTACTS_FILE, []);
+}
+
+export async function saveStoredContact(contact: StoredContact): Promise<void> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`
+      INSERT INTO contacts (id, data, created_at)
+      VALUES (${contact.id}, ${JSON.stringify(contact)}::jsonb, ${contact.createdAt}::timestamptz)
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data
+    `;
+  } else {
+    const list = readLocalJson<StoredContact[]>(CONTACTS_FILE, []);
+    list.unshift(contact);
+    writeJsonAtomic(CONTACTS_FILE, list);
+  }
+
+  // Also mirror into quotes for unified /admin/requests inbox
+  await saveStoredQuote({
+    id: contact.id,
+    quoteReference: contact.id,
+    fullName: contact.name,
+    company: contact.company || "Particulier",
+    phone: contact.phone,
+    email: contact.email,
+    city: contact.city,
+    sector: contact.subject,
+    notes: contact.message,
+    items: [],
+    totalItems: 0,
+    status: "Nouveau (Contact)",
+    createdAt: contact.createdAt,
+    recipientEmail: contact.recipientEmail,
+  });
+}
+
+export async function deleteStoredRequest(id: string): Promise<void> {
+  if (isNeonConfigured()) {
+    await ensureNeonSchema();
+    const sql = getNeonSql();
+    await sql`DELETE FROM quotes WHERE id = ${id} OR quote_reference = ${id}`;
+    await sql`DELETE FROM contacts WHERE id = ${id}`;
+    return;
+  }
+
+  const quotes = readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
+  writeJsonAtomic(
+    QUOTES_FILE,
+    quotes.filter((q) => q.id !== id && q.quoteReference !== id)
+  );
+  const contacts = readLocalJson<StoredContact[]>(CONTACTS_FILE, []);
+  writeJsonAtomic(
+    CONTACTS_FILE,
+    contacts.filter((c) => c.id !== id)
+  );
 }

@@ -7,6 +7,9 @@ import {
   Clock
 } from "lucide-react";
 import AProposDualShowcase from "@/components/AProposDualShowcase";
+import { getStoredSiteSettings } from "@/lib/dataStore";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "À Propos de ROBOLAB | Partenaire en Solutions et Équipements de Laboratoire au Maroc",
@@ -14,11 +17,13 @@ export const metadata = {
     "Découvrez ROBOLAB TECHNOLOGY Maroc : notre mission, notre plateforme logistique dédiée, nos partenariats constructeurs mondiaux et notre siège à Casablanca.",
 };
 
-export default function AProposPage() {
+export default async function AProposPage() {
+  const settings = await getStoredSiteSettings();
+
   const stats = [
-    { value: "2 500+", label: "Références en stock" },
-    { value: "450+", label: "Laboratoires clients" },
-    { value: "85+", label: "Constructeurs mondiaux" },
+    { value: settings.statReferences || "2 500+", label: "Références en stock" },
+    { value: settings.aboutStatClients || "450+", label: "Laboratoires clients" },
+    { value: settings.aboutStatBrands || "85+", label: "Constructeurs mondiaux" },
     { value: "100%", label: "Conformité ISO & CE" },
   ];
 
@@ -58,11 +63,11 @@ export default function AProposPage() {
         {/* Centered Editorial Header */}
         <div className="max-w-3xl mx-auto text-center space-y-4">
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 leading-[1.12]">
-            L&apos;excellence analytique et logistique au service des{" "}
-            <span className="text-[#4D7C0F]">laboratoires</span>
+            {settings.aboutTitle}{" "}
+            <span className="text-[#4D7C0F]">{settings.aboutHighlight}</span>
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Acteur de référence au Maroc en équipements scientifiques, métrologie de précision et réactifs analytiques, ROBOLAB accompagne les laboratoires industriels, pharmaceutiques et de recherche avec rigueur.
+            {settings.aboutIntro}
           </p>
         </div>
 
@@ -97,10 +102,10 @@ export default function AProposPage() {
               Notre Mission & Engagements
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">
-              Des standards internationaux pour la fiabilité de vos analyses
+              {settings.aboutMissionTitle}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Face aux exigences strictes des référentiels internationaux (<strong>ISO 17025, BPF, HACCP, ONSSA</strong>) dans l&apos;agroalimentaire, la pharmacie, les mines et la chimie, <strong>ROBOLAB</strong> garantit à chaque laboratoire des instruments certifiés, pérennes et immédiatement opérationnels.
+              {settings.aboutMissionText}
             </p>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Notre plateforme de stockage dédiée (verrerie borosilicatée 3.3, réactifs sous armoires de sécurité et équipements de pesage) assure une réactivité constante sur l&apos;ensemble du territoire.

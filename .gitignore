@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 /data/quotes.json
+/data/contacts.json
+/data/admin-auth.json
+/storage/private/

@@ -2,7 +2,23 @@
 // Works in Next.js Edge Middleware, Node.js Server Components, and API Route Handlers
 
 export const SESSION_COOKIE_NAME = "robolab_admin_session";
-const SECRET_SALT = "robolab_secret_salt_2026_scientific_instruments";
+
+const DEV_FALLBACK_SECRET = "robolab_dev_only_secret_do_not_use_in_production";
+
+function getSessionSecret(): string {
+  const configured = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (configured && configured.length >= 32) {
+    return configured;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "ADMIN_SESSION_SECRET must be set (>= 32 characters) in production."
+    );
+  }
+
+  return configured || DEV_FALLBACK_SECRET;
+}
 
 function buf2hex(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
@@ -13,11 +29,23 @@ function buf2hex(buffer: ArrayBuffer): string {
   return hex;
 }
 
+function hex2bytes(hex: string): Uint8Array<ArrayBuffer> | null {
+  if (!hex || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+    return null;
+  }
+  const buffer = new ArrayBuffer(hex.length / 2);
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
 async function getHmacKey(): Promise<CryptoKey> {
   const enc = new TextEncoder();
   return crypto.subtle.importKey(
     "raw",
-    enc.encode(SECRET_SALT),
+    enc.encode(getSessionSecret()),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign", "verify"]
@@ -25,7 +53,7 @@ async function getHmacKey(): Promise<CryptoKey> {
 }
 
 /**
- * Creates an HMAC signed admin session token: `${timestamp}:${random}.${signature}`
+ * Creates an HMAC-SHA256 signed admin session token: `${timestamp}:${random}.${signature}`
  */
 export async function createAdminSessionToken(): Promise<string> {
   const timestamp = Date.now();
@@ -43,32 +71,36 @@ export async function createAdminSessionToken(): Promise<string> {
 }
 
 /**
- * Verifies an HMAC signed admin session token.
- * Checks validity and expiration (7 days).
+ * Verifies an HMAC-SHA256 signed admin session token using constant-time Web Crypto verify().
+ * Checks format, signature, clock skew, and expiration (7 days).
  */
-export async function verifyAdminSessionToken(token: string | undefined | null): Promise<boolean> {
+export async function verifyAdminSessionToken(
+  token: string | undefined | null
+): Promise<boolean> {
   if (!token || typeof token !== "string") return false;
   try {
     const parts = token.split(".");
     if (parts.length !== 2) return false;
     const [payload, signatureHex] = parts;
 
-    const [timestampStr] = payload.split(":");
-    const timestamp = parseInt(timestampStr, 10);
-    if (isNaN(timestamp)) return false;
+    const [timestampStr, randomHex] = payload.split(":");
+    if (!timestampStr || !randomHex || randomHex.length !== 32) return false;
 
-    // Check expiration (7 days)
+    const timestamp = Number.parseInt(timestampStr, 10);
+    if (!Number.isFinite(timestamp)) return false;
+
+    const now = Date.now();
+    // Reject tokens from the future (> 60s skew) or older than 7 days
+    if (timestamp > now + 60_000) return false;
     const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
-    if (Date.now() - timestamp > maxAgeMs) {
-      return false;
-    }
+    if (now - timestamp > maxAgeMs) return false;
+
+    const signatureBytes = hex2bytes(signatureHex);
+    if (!signatureBytes || signatureBytes.length !== 32) return false;
 
     const enc = new TextEncoder();
     const key = await getHmacKey();
-    const signatureBuffer = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
-    const expectedSignatureHex = buf2hex(signatureBuffer);
-
-    return signatureHex === expectedSignatureHex;
+    return await crypto.subtle.verify("HMAC", key, signatureBytes, enc.encode(payload));
   } catch {
     return false;
   }

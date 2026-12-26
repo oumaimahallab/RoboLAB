@@ -65,8 +65,6 @@ export interface CmsContent {
     aboutText: string;
     addressCasablanca: string;
     phoneCasablanca: string;
-    addressAgadir: string;
-    phoneAgadir: string;
     email: string;
     hours: string;
     copyrightText: string;
@@ -193,7 +191,7 @@ export const DEFAULT_CMS_CONTENT: CmsContent = {
         id: "p2",
         title: "Service Après-Vente & Métrologie",
         description:
-          "Nos ingénieurs basés à Casablanca et Agadir assurent l'installation, la qualification IQ/OQ et l'étalonnage sur site.",
+          "Nos ingénieurs basés à Casablanca assurent l'installation, la qualification IQ/OQ et l'étalonnage sur site partout au Maroc.",
         icon: "Wrench"
       },
       {
@@ -226,8 +224,6 @@ export const DEFAULT_CMS_CONTENT: CmsContent = {
       "Leader au Maroc dans la fourniture de solutions complètes de laboratoire, instruments de mesure scientifique, balances de haute précision et réactifs analytiques.",
     addressCasablanca: "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390",
     phoneCasablanca: "+212 (0) 522 35 06 66",
-    addressAgadir: "Parc Industriel Agadir, Agadir",
-    phoneAgadir: "+212 (0) 528 28 88 44",
     email: "commercial@robolab-tech.com",
     hours: "Lun - Ven : 09h00 - 18h00 | Sam : 09h00 - 12h00",
     copyrightText: "© 2026 ROBOLAB TECHNOLOGY. Tous droits réservés. Devis officiel sous 24h."

@@ -19,10 +19,36 @@ import { Product } from "@/types";
 import { siteConfig } from "@/config/site";
 import DashboardAnalytics from "@/components/admin/DashboardAnalytics";
 
+interface DashboardRequestRecord {
+  id?: string;
+  quoteReference?: string;
+  fullName?: string;
+  name?: string;
+  company?: string;
+  phone?: string;
+  email?: string;
+  city?: string;
+  sector?: string;
+  subject?: string;
+  notes?: string;
+  message?: string;
+  status?: string;
+  createdAt?: string;
+  items?: unknown[];
+  totalItems?: number;
+  client?: {
+    name?: string;
+    company?: string;
+    phone?: string;
+    email?: string;
+  };
+  [key: string]: unknown;
+}
+
 export default function AdminDashboardPage() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [quotes, setQuotes] = useState<any[]>([]);
-  const [contacts, setContacts] = useState<any[]>([]);
+  const [quotes, setQuotes] = useState<DashboardRequestRecord[]>([]);
+  const [contacts, setContacts] = useState<DashboardRequestRecord[]>([]);
   const [brandsCount, setBrandsCount] = useState<number>(35);
   const [rubriquesCount, setRubriquesCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
@@ -66,7 +92,10 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const allRequests = [
@@ -344,7 +373,7 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           disabled={markingId === req.id}
-                          onClick={() => handleMarkDone(req.id)}
+                          onClick={() => req.id && handleMarkDone(req.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#E7EFE0] hover:bg-[#d8e8c8] text-[#3F6212] text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
                           title="Marquer comme traité"
                         >

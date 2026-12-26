@@ -53,7 +53,7 @@ export default function DevisPage() {
         body: JSON.stringify({
           fullName: formData.fullName,
           company: formData.company,
-          ice: formData.ice,
+          clientIce: formData.ice,
           phone: formData.phone,
           email: formData.email,
           city: formData.city,
@@ -94,10 +94,10 @@ export default function DevisPage() {
   };
 
   return (
-    <div className="bg-slate-50 min-h-screen py-12">
+    <div className="bg-[#EEF2F6] min-h-screen py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Banner */}
-        <div className="bg-slate-900 rounded-3xl p-8 md:p-12 text-white relative overflow-hidden mb-10">
+        <div className="bg-[#0B1220] rounded-3xl p-8 md:p-12 text-white relative overflow-hidden mb-10">
           <div className="max-w-2xl space-y-3">
             <span className="text-xs font-bold uppercase tracking-widest text-lime-400">
               Devis B2B Rapide & Gratuit

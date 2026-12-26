@@ -23,17 +23,20 @@ export const QuoteProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Load from localStorage on mount
+  // Load from localStorage on mount (deferred to avoid synchronous setState in effect)
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("robolab_quote_cart");
-      if (saved) {
-        setItems(JSON.parse(saved));
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem("robolab_quote_cart");
+        if (saved) {
+          setItems(JSON.parse(saved));
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
-    setIsInitialized(true);
+      setIsInitialized(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Save to localStorage

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const rubriques = getStoredRubriques();
+    const rubriques = await getStoredRubriques();
     return NextResponse.json({
       success: true,
       total: rubriques.length,

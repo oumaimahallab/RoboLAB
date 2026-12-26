@@ -46,61 +46,6 @@ type ServiceMode = {
 
 const SERVICE_MODES: ServiceMode[] = [
   {
-    key: "etalonnage",
-    label: "Étalonnage ISO 17025",
-    shortLabel: "Étalonnage",
-    icon: Scale,
-    contactSubject: "etalonnage",
-    whatsappText:
-      "Bonjour ROBOLAB, je souhaite planifier un étalonnage certifié pour nos instruments de laboratoire.",
-    steps: [
-      {
-        num: "01",
-        title: "Expression du Besoin",
-        shortDesc: "Inventaire de vos instruments via formulaire ou WhatsApp.",
-        fullDesc:
-          "Transmettez-nous la liste de vos balances, étuves, pH-mètres ou micropipettes (marques, modèles, étendues de mesure) via notre formulaire en ligne ou directement sur WhatsApp.",
-        sla: "Prise en charge immédiate",
-        deliverable: "Accusé de réception & fiche parc",
-        highlight: "Formulaire en ligne ou WhatsApp direct",
-        icon: MessageSquareText,
-      },
-      {
-        num: "02",
-        title: "Devis Chiffré sous 24h",
-        shortDesc: "Offre technique détaillée, normes et planning d'intervention.",
-        fullDesc:
-          "Nos ingénieurs métrologues établissent une offre chiffrée claire en MAD précisant les points de mesure, les normes appliquées (ISO 17025, OIML, ISO 8655) et la date d'intervention.",
-        sla: "Sous 24h ouvrées",
-        deliverable: "Devis technique détaillé (MAD)",
-        highlight: "Calendrier adapté à votre production",
-        icon: FileSpreadsheet,
-      },
-      {
-        num: "03",
-        title: "Intervention sur Site",
-        shortDesc: "Contrôle dans votre labo avec nos étalons certifiés.",
-        fullDesc:
-          "Nos métrologues interviennent directement dans votre laboratoire partout au Maroc avec des poids OIML E2/F1, chaînes Pt100 et CRM raccordés COFRAC / DAkkS — sans immobiliser vos appareils.",
-        sla: "Intervention 24 / 48h",
-        deliverable: "Étalonnage & vignette de conformité",
-        highlight: "Étalons certifiés raccordés COFRAC / DAkkS",
-        icon: Microscope,
-      },
-      {
-        num: "04",
-        title: "Certificats & Clôture",
-        shortDesc: "Remise des fiches et certificats officiels traçables.",
-        fullDesc:
-          "Remise immédiate des constats de vérification et envoi de vos certificats d'étalonnage officiels avec calcul d'incertitudes, prêts pour vos audits ISO 9001, ISO 17025, ONSSA et BPF.",
-        sla: "Remise le jour même / 24h",
-        deliverable: "Certificats d'étalonnage officiels",
-        highlight: "Traçabilité complète prête pour audit",
-        icon: BadgeCheck,
-      },
-    ],
-  },
-  {
     key: "installation",
     label: "Installation & QI/QO",
     shortLabel: "Installation",
@@ -151,6 +96,61 @@ const SERVICE_MODES: ServiceMode[] = [
         sla: "Clôture immédiate",
         deliverable: "PV de réception + Attestations",
         highlight: "Garantie constructeur activée",
+        icon: BadgeCheck,
+      },
+    ],
+  },
+  {
+    key: "etalonnage",
+    label: "Étalonnage ISO 17025",
+    shortLabel: "Étalonnage",
+    icon: Scale,
+    contactSubject: "etalonnage",
+    whatsappText:
+      "Bonjour ROBOLAB, je souhaite planifier un étalonnage certifié pour nos instruments de laboratoire.",
+    steps: [
+      {
+        num: "01",
+        title: "Expression du Besoin",
+        shortDesc: "Inventaire de vos instruments via formulaire ou WhatsApp.",
+        fullDesc:
+          "Transmettez-nous la liste de vos balances, étuves, pH-mètres ou micropipettes (marques, modèles, étendues de mesure) via notre formulaire en ligne ou directement sur WhatsApp.",
+        sla: "Prise en charge immédiate",
+        deliverable: "Accusé de réception & fiche parc",
+        highlight: "Formulaire en ligne ou WhatsApp direct",
+        icon: MessageSquareText,
+      },
+      {
+        num: "02",
+        title: "Devis Chiffré sous 24h",
+        shortDesc: "Offre technique détaillée, normes et planning d'intervention.",
+        fullDesc:
+          "Nos ingénieurs métrologues établissent une offre chiffrée claire en MAD précisant les points de mesure, les normes appliquées (ISO 17025, OIML, ISO 8655) et la date d'intervention.",
+        sla: "Sous 24h ouvrées",
+        deliverable: "Devis technique détaillé (MAD)",
+        highlight: "Calendrier adapté à votre production",
+        icon: FileSpreadsheet,
+      },
+      {
+        num: "03",
+        title: "Intervention sur Site",
+        shortDesc: "Contrôle dans votre labo avec nos étalons certifiés.",
+        fullDesc:
+          "Nos métrologues interviennent directement dans votre laboratoire partout au Maroc avec des poids OIML E2/F1, chaînes Pt100 et CRM raccordés COFRAC / DAkkS — sans immobiliser vos appareils.",
+        sla: "Intervention 24 / 48h",
+        deliverable: "Étalonnage & vignette de conformité",
+        highlight: "Étalons certifiés raccordés COFRAC / DAkkS",
+        icon: Microscope,
+      },
+      {
+        num: "04",
+        title: "Certificats & Clôture",
+        shortDesc: "Remise des fiches et certificats officiels traçables.",
+        fullDesc:
+          "Remise immédiate des constats de vérification et envoi de vos certificats d'étalonnage officiels avec calcul d'incertitudes, prêts pour vos audits ISO 9001, ISO 17025, ONSSA et BPF.",
+        sla: "Remise le jour même / 24h",
+        deliverable: "Certificats d'étalonnage officiels",
+        highlight: "Traçabilité complète prête pour audit",
         icon: BadgeCheck,
       },
     ],
@@ -215,7 +215,7 @@ const SERVICE_MODES: ServiceMode[] = [
 const AUTO_CYCLE_MS = 2600;
 
 export default function ServiceWorkflowLive() {
-  const [modeKey, setModeKey] = useState<ServiceModeKey>("etalonnage");
+  const [modeKey, setModeKey] = useState<ServiceModeKey>("installation");
   const [activeStep, setActiveStep] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [isHovered, setIsHovered] = useState<boolean>(false);

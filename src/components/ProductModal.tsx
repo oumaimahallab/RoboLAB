@@ -34,11 +34,17 @@ export default function ProductModal({ product, onClose }: ProductModalProps) {
 
   // Sync image when product changes
   React.useEffect(() => {
-    if (product) {
+    if (!product) return;
+    const timer = window.setTimeout(() => {
       setImgSrc(product.image);
-      setSelectedVariant(product.variants && product.variants.length > 0 ? product.variants[0].label : undefined);
+      setSelectedVariant(
+        product.variants && product.variants.length > 0
+          ? product.variants[0].label
+          : undefined
+      );
       setQuantity(1);
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [product]);
 
   if (!product) return null;

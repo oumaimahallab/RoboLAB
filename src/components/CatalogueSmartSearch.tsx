@@ -180,7 +180,10 @@ export default function CatalogueSmartSearch({
 
   // Reset keyboard highlight when query changes
   useEffect(() => {
-    setHighlightedIdx(-1);
+    const timer = window.setTimeout(() => {
+      setHighlightedIdx(-1);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [value]);
 
   const isInQuote = (id: string) => items.some((it) => it.product.id === id);

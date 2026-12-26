@@ -10,7 +10,7 @@ export async function GET() {
   if (!(await isAuthenticatedAdmin())) {
     return NextResponse.json({ success: false, error: "Non autorisé" }, { status: 401 });
   }
-  const rubriques = getStoredRubriques();
+  const rubriques = await getStoredRubriques();
   return NextResponse.json({ success: true, total: rubriques.length, rubriques });
 }
 
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   }
   try {
     const body = await req.json();
-    const saved = upsertRubrique(body);
+    const saved = await upsertRubrique(body);
     return NextResponse.json({ success: true, rubrique: saved });
   } catch (error) {
     console.error("Erreur POST /api/admin/rubriques:", error);
@@ -37,7 +37,7 @@ export async function PUT(req: NextRequest) {
   }
   try {
     const body = await req.json();
-    const saved = upsertRubrique(body);
+    const saved = await upsertRubrique(body);
     return NextResponse.json({ success: true, rubrique: saved });
   } catch (error) {
     console.error("Erreur PUT /api/admin/rubriques:", error);
@@ -58,7 +58,7 @@ export async function DELETE(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ success: false, error: "ID manquant" }, { status: 400 });
     }
-    const ok = deleteRubrique(id);
+    const ok = await deleteRubrique(id);
     return NextResponse.json({ success: ok });
   } catch (error) {
     console.error("Erreur DELETE /api/admin/rubriques:", error);

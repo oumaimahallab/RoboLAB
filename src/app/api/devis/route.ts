@@ -2,49 +2,93 @@ import { NextRequest, NextResponse, after } from "next/server";
 import fs from "fs";
 import path from "path";
 import nodemailer from "nodemailer";
+import { z } from "zod";
 import { siteConfig } from "@/config/site";
+import { isAuthenticatedAdmin } from "@/lib/authServer";
+import { getStoredQuotes, saveStoredQuote } from "@/lib/dataStore";
+import {
+  checkRateLimit,
+  getClientIp,
+  sanitizeHeaderValue,
+} from "@/lib/security";
 import {
   buildRobolabQuoteHtml,
   normalizeQuoteItems,
 } from "@/lib/quoteTemplate";
 
-// Quotes database file path
-const DATA_DIR = path.join(process.cwd(), "data");
-const QUOTES_FILE = path.join(DATA_DIR, "quotes.json");
+const QuoteItemSchema = z.object({
+  product: z
+    .object({
+      id: z.string().max(120).optional(),
+      name: z.string().max(300).optional(),
+      reference: z.string().max(120).optional(),
+      brand: z.string().max(120).optional(),
+      price: z.union([z.string().max(100), z.number()]).optional(),
+      inStock: z.boolean().optional(),
+    })
+    .passthrough()
+    .optional(),
+  name: z.string().max(300).optional(),
+  reference: z.string().max(120).optional(),
+  selectedVariant: z.string().max(200).optional(),
+  quantity: z.coerce.number().int().min(1).max(10000).default(1),
+});
 
-function ensureDataFile() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(QUOTES_FILE)) {
-    fs.writeFileSync(QUOTES_FILE, JSON.stringify([], null, 2), "utf-8");
-  }
-}
-
-function getStoredQuotes() {
-  ensureDataFile();
-  try {
-    const raw = fs.readFileSync(QUOTES_FILE, "utf-8");
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
-}
-
-function saveQuote(quote: any) {
-  ensureDataFile();
-  const quotes = getStoredQuotes();
-  quotes.unshift(quote);
-  fs.writeFileSync(QUOTES_FILE, JSON.stringify(quotes, null, 2), "utf-8");
-}
+const DevisBodySchema = z.object({
+  fullName: z.string().trim().min(2, "Nom complet requis").max(160),
+  company: z.string().trim().max(200).optional().default(""),
+  clientIce: z.string().trim().max(60).optional().default(""),
+  paymentMethod: z.string().trim().max(80).optional().default("Virement"),
+  phone: z.string().trim().min(6, "Téléphone requis").max(40),
+  email: z
+    .string()
+    .trim()
+    .email("Adresse e-mail invalide")
+    .max(160)
+    .or(z.literal(""))
+    .optional()
+    .default(""),
+  city: z.string().trim().max(100).optional().default("Non précisée"),
+  sector: z.string().trim().max(120).optional().default("Général"),
+  notes: z.string().trim().max(4000).optional().default(""),
+  items: z.array(QuoteItemSchema).max(200).optional().default([]),
+  quoteReference: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{3,40}$/)
+    .optional(),
+  attachmentUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (val) =>
+        val === "" ||
+        val.startsWith("/api/admin/devis-files/") ||
+        val.startsWith("/uploads/devis/"),
+      "URL de pièce jointe non autorisée"
+    )
+    .optional()
+    .default(""),
+  attachmentName: z.string().trim().max(200).optional().default(""),
+  // Optional honeypot field for bots
+  website: z.string().max(0).optional(),
+});
 
 export async function GET() {
-  try {
-    const quotes = getStoredQuotes();
-    return NextResponse.json({ success: true, quotes });
-  } catch (error: any) {
+  if (!(await isAuthenticatedAdmin())) {
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Accès refusé. Session administrateur requise." },
+      { status: 401 }
+    );
+  }
+  try {
+    const quotes = await getStoredQuotes();
+    return NextResponse.json({ success: true, quotes });
+  } catch (error) {
+    console.error("Erreur GET /api/devis:", error);
+    return NextResponse.json(
+      { success: false, error: "Erreur lecture des devis" },
       { status: 500 }
     );
   }
@@ -52,7 +96,31 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    // Rate limit: max 8 quote submissions per 15 minutes per IP
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`devis-submit:${ip}`, 8, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Trop de demandes envoyées. Merci de réessayer dans quelques minutes.",
+        },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+      );
+    }
+
+    const rawBody = await req.json();
+    const parsed = DevisBodySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || "Données de devis invalides.",
+        },
+        { status: 400 }
+      );
+    }
+
     const {
       fullName,
       company,
@@ -67,9 +135,10 @@ export async function POST(req: NextRequest) {
       quoteReference,
       attachmentUrl,
       attachmentName,
-    } = body;
+    } = parsed.data;
 
-    const ref = quoteReference || `RB-DEV-${Math.floor(100000 + Math.random() * 900000)}`;
+    const ref =
+      quoteReference || `RB-DEV-${Math.floor(100000 + Math.random() * 900000)}`;
     const createdAt = new Date().toISOString();
 
     const quoteRecord = {
@@ -77,38 +146,43 @@ export async function POST(req: NextRequest) {
       quoteReference: ref,
       fullName: fullName || "Non spécifié",
       company: company || "Particulier",
-      clientIce: clientIce || "",
+      clientIce,
       paymentMethod: paymentMethod || "Virement",
-      phone: phone || "",
-      email: email || "",
+      phone,
+      email,
       city: city || "Non précisée",
       sector: sector || "Général",
-      notes: notes || "",
-      items: items || [],
-      attachmentUrl: attachmentUrl || "",
-      attachmentName: attachmentName || "",
-      totalItems: (items || []).reduce((acc: number, it: any) => acc + (it.quantity || 1), 0),
+      notes,
+      items,
+      attachmentUrl,
+      attachmentName,
+      totalItems: items.reduce((acc, it) => acc + (it.quantity || 1), 0),
       status: "Nouveau",
       createdAt,
       recipientEmail: siteConfig.contact.recipientEmail,
     };
 
-    // 1. Save to database / JSON file
-    saveQuote(quoteRecord);
+    // 1. Save to Neon PostgreSQL (or local atomic JSON fallback)
+    await saveStoredQuote(quoteRecord);
 
     // 2. Format Items text list
-    const itemsFormattedText = (items || [])
+    const itemsFormattedText = items
       .map(
-        (it: any, index: number) =>
-          `${index + 1}. ${it.product?.name || "Équipement"} (Réf: ${it.product?.reference || "N/A"} - Marque: ${it.product?.brand || "ROBOLAB"}) ${it.selectedVariant ? `[Option: ${it.selectedVariant}]` : ""} => Quantité: ${it.quantity}`
+        (it, index) =>
+          `${index + 1}. ${it.product?.name || it.name || "Équipement"} (Réf: ${it.product?.reference || it.reference || "N/A"} - Marque: ${it.product?.brand || "ROBOLAB"}) ${it.selectedVariant ? `[Option: ${it.selectedVariant}]` : ""} => Quantité: ${it.quantity}`
       )
       .join("\n");
 
-    // 3. Dispatch emails in background via Next.js after() so the client gets an instant response (< 50ms)
+    const safeSubject = sanitizeHeaderValue(
+      `DEVIS N° ${ref} — ${company || fullName || "Client"} (${city || "Maroc"})`,
+      220
+    );
+    const safeReplyTo = email ? sanitizeHeaderValue(email, 160) : undefined;
+
+    // 3. Dispatch emails in background via Next.js after()
     after(async () => {
       const tasks: Promise<unknown>[] = [];
 
-      // 3A. Official Branded Outlook HTML Email via SMTP (when configured in .env.local)
       const smtpHost = process.env.SMTP_HOST;
       const smtpUser = process.env.SMTP_USER;
       const smtpPass = process.env.SMTP_PASS;
@@ -168,70 +242,68 @@ export async function POST(req: NextRequest) {
               await transporter.sendMail({
                 from: `"ROBOLAB TECHNOLOGY" <${smtpUser}>`,
                 to: siteConfig.contact.recipientEmail,
-                replyTo: email || undefined,
-                subject: `DEVIS N° ${ref} — ${company || fullName || "Client"} (${city || "Maroc"})`,
+                replyTo: safeReplyTo,
+                subject: safeSubject,
                 text: `DEVIS N° ${ref} - ROBOLAB TECHNOLOGY\nN° ICE : 002114476000050\n\nClient : ${fullName}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nMode de règlement : ${quoteRecord.paymentMethod}\n\nArticles :\n${itemsFormattedText}\n\nNotes : ${notes || "—"}`,
                 html: quoteHtml,
                 attachments,
               });
-            } catch (err: any) {
+            } catch (err) {
               console.error("Erreur SMTP devis :", err);
             }
           })()
         );
+      } else {
+        // Fallback relay only when SMTP is not configured
+        tasks.push(
+          (async () => {
+            try {
+              const emailEndpoint = `https://formsubmit.co/ajax/${siteConfig.contact.recipientEmail}`;
+              const payload = {
+                _subject: sanitizeHeaderValue(
+                  `[DEVIS ROBOLAB #${ref}] ${company || "Client"} - ${city || "Maroc"}`
+                ),
+                _replyto: safeReplyTo || siteConfig.contact.recipientEmail,
+                _template: "table",
+                _captcha: "false",
+                Reference_Dossier: ref,
+                Nom_Prenom_Client: fullName,
+                Societe_Laboratoire: company,
+                Telephone: phone,
+                Email_Client: email,
+                Ville_Livraison: city,
+                Secteur_Activite: sector,
+                Materiel_et_Quantites:
+                  itemsFormattedText ||
+                  "Demande via cahier des charges / catalogue général",
+                ...(attachmentName
+                  ? {
+                      Piece_Jointe_Cahier_des_Charges: `${attachmentName} (téléchargeable depuis votre Admin > Demandes & Devis)`,
+                    }
+                  : {}),
+                Commentaires_Delais: notes || "Aucun commentaire spécifique",
+                Date_Reception: new Date().toLocaleString("fr-FR", {
+                  timeZone: "Africa/Casablanca",
+                }),
+              };
+
+              await fetch(emailEndpoint, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                  Referer: "https://robolab-tech.com",
+                  Origin: "https://robolab-tech.com",
+                },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(8000),
+              });
+            } catch (deliveryError) {
+              console.error("Erreur d'envoi direct par FormSubmit :", deliveryError);
+            }
+          })()
+        );
       }
-
-      // 3B. FormSubmit relay (with 8s timeout so it never hangs)
-      tasks.push(
-        (async () => {
-          try {
-            const emailEndpoint = `https://formsubmit.co/ajax/${siteConfig.contact.recipientEmail}`;
-            const payload = {
-              _subject: `[DEVIS ROBOLAB #${ref}] ${company || "Client"} - ${city || "Maroc"}`,
-              _replyto: email || siteConfig.contact.recipientEmail,
-              _template: "table",
-              _captcha: "false",
-              Reference_Dossier: ref,
-              Nom_Prenom_Client: fullName,
-              Societe_Laboratoire: company,
-              Telephone: phone,
-              Email_Client: email,
-              Ville_Livraison: city,
-              Secteur_Activite: sector,
-              Materiel_et_Quantites:
-                itemsFormattedText ||
-                "Demande via cahier des charges / catalogue général",
-              ...(attachmentName
-                ? {
-                    Piece_Jointe_Cahier_des_Charges: `${attachmentName} (téléchargeable depuis votre Admin > Demandes & Devis)`,
-                  }
-                : {}),
-              Commentaires_Delais: notes || "Aucun commentaire spécifique",
-              Date_Reception: new Date().toLocaleString("fr-FR", {
-                timeZone: "Africa/Casablanca",
-              }),
-            };
-
-            const res = await fetch(emailEndpoint, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-                Referer: "https://robolab-tech.com",
-                Origin: "https://robolab-tech.com",
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-              },
-              body: JSON.stringify(payload),
-              signal: AbortSignal.timeout(8000),
-            });
-
-            const resData = await res.json();
-            console.log("FormSubmit Delivery Status:", resData);
-          } catch (deliveryError) {
-            console.error("Erreur d'envoi direct par FormSubmit :", deliveryError);
-          }
-        })()
-      );
 
       await Promise.allSettled(tasks);
     });
@@ -243,10 +315,10 @@ export async function POST(req: NextRequest) {
       recipientEmail: siteConfig.contact.recipientEmail,
       message: `Votre devis a bien été transmis vers ${siteConfig.contact.recipientEmail}.`,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Erreur API devis :", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Erreur lors de l'enregistrement du devis." },
       { status: 500 }
     );
   }

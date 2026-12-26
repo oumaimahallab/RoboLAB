@@ -25,6 +25,7 @@ import {
 } from "@/data/catalogueRubriques";
 import { siteConfig } from "@/config/site";
 import { useQuote } from "@/context/QuoteContext";
+import ProductCard from "@/components/ProductCard";
 import { buildQuoteProductFromRubrique } from "@/components/CatalogueSmartSearch";
 
 export interface IndexEntry {
@@ -43,6 +44,7 @@ interface CatalogueAlphabetIndexProps {
   initialRubriqueId?: string | null;
   initialExpandSubcategories?: boolean;
   onSelectSubcategory?: (rubrique: CatalogueRubrique, subcategory: string) => void;
+  onSelectProduct?: (product: Product) => void;
   onSelectEntry?: (entry: IndexEntry) => void;
   onClose?: () => void;
   isDropdown?: boolean;
@@ -58,6 +60,7 @@ export default function CatalogueAlphabetIndex({
   initialRubriqueId = null,
   initialExpandSubcategories = false,
   onSelectSubcategory,
+  onSelectProduct,
   onClose,
   isDropdown = false,
 }: CatalogueAlphabetIndexProps) {
@@ -91,14 +94,16 @@ export default function CatalogueAlphabetIndex({
 
   // Sync if URL param ?rubrique=... or live rubriques list updates
   useEffect(() => {
-    if (initialRubriqueId) {
+    if (!initialRubriqueId) return;
+    const timer = window.setTimeout(() => {
       const found = allRubriques.find((r) => r.id === initialRubriqueId);
       if (found) {
         setActiveRubrique(found);
         setSelectedLetter(found.letter);
         setShowSubcategories(initialExpandSubcategories);
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [initialRubriqueId, initialExpandSubcategories, allRubriques]);
 
   // Filter rubriques by selected main family AND selected lab sector
@@ -112,13 +117,11 @@ export default function CatalogueAlphabetIndex({
 
   // When a family or sector filter is activated, show all matching rubriques immediately
   useEffect(() => {
-    if (!isDropdown) {
-      if (selectedFamily !== "all" || selectedSector !== "all") {
-        setShowAllLetters(true);
-      } else {
-        setShowAllLetters(false);
-      }
-    }
+    if (isDropdown) return;
+    const timer = window.setTimeout(() => {
+      setShowAllLetters(selectedFamily !== "all" || selectedSector !== "all");
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [selectedFamily, selectedSector, isDropdown]);
 
   // Reset active rubrique if family or sector changes and it no longer matches
@@ -128,8 +131,11 @@ export default function CatalogueAlphabetIndex({
       ((selectedFamily !== "all" && activeRubrique.familyId !== selectedFamily) ||
         !rubriqueMatchesSector(activeRubrique.id, selectedSector))
     ) {
-      setActiveRubrique(null);
-      setShowSubcategories(false);
+      const timer = window.setTimeout(() => {
+        setActiveRubrique(null);
+        setShowSubcategories(false);
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
   }, [selectedFamily, selectedSector, activeRubrique]);
 
@@ -155,7 +161,10 @@ export default function CatalogueAlphabetIndex({
   // Ensure selectedLetter always points to an available letter
   useEffect(() => {
     if (availableLetters.length > 0 && !availableLetters.includes(selectedLetter)) {
-      setSelectedLetter(availableLetters[0]);
+      const timer = window.setTimeout(() => {
+        setSelectedLetter(availableLetters[0]);
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
   }, [availableLetters, selectedLetter]);
 
@@ -452,6 +461,47 @@ export default function CatalogueAlphabetIndex({
             </div>
           </div>
         )}
+
+        {/* LINKED PRODUCTS IN THIS RUBRIQUE (shown only after clicking "Voir plus") */}
+        {showSubcategories && (() => {
+          const rubNameLower = activeRubrique.name.toLowerCase();
+          const rubWord =
+            rubNameLower.split(/[\s,/()-]+/).find((w) => w.length >= 4) ||
+            rubNameLower;
+          const rubriqueProducts = products.filter((p) => {
+            if (p.rubriqueId && p.rubriqueId === activeRubrique.id) return true;
+            const hay = `${p.name} ${p.subcategory || ""}`.toLowerCase();
+            return rubWord.length >= 4 && hay.includes(rubWord);
+          });
+
+          if (rubriqueProducts.length === 0) return null;
+
+          return (
+            <div className="pt-6 border-t border-slate-200/80 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide flex items-center gap-2">
+                  <Package className="w-4 h-4 text-[#4D7C0F]" />
+                  <span>
+                    Produits — {activeRubrique.name} ({rubriqueProducts.length})
+                  </span>
+                </h3>
+                <span className="text-xs text-slate-500">
+                  Cliquez sur un produit pour voir la fiche technique ou demander un devis
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {rubriqueProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onOpenDetails={(p) => onSelectProduct && onSelectProduct(p)}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     );
   }

@@ -13,10 +13,19 @@ import {
 } from "lucide-react";
 import { Product } from "@/types";
 
+interface AnalyticsRequestItem {
+  id?: string;
+  status?: string;
+  createdAt?: string;
+  items?: unknown[];
+  totalItems?: number;
+  [key: string]: unknown;
+}
+
 interface DashboardAnalyticsProps {
   products: Product[];
-  quotes: any[];
-  contacts: any[];
+  quotes: AnalyticsRequestItem[];
+  contacts: AnalyticsRequestItem[];
   brandsCount: number;
   rubriquesCount: number;
   loading: boolean;
@@ -449,35 +458,35 @@ export default function DashboardAnalytics({
                     stroke="#F1F5F9"
                     strokeWidth={donutStroke}
                   />
-                  {(() => {
-                    let cumulative = 0;
-                    return categoryStats.map((cat) => {
-                      const fraction =
-                        totalProducts > 0 ? cat.count / totalProducts : 0;
-                      const segLen = fraction * donutCirc;
-                      const dashArray = `${ready ? Math.max(0, segLen - 3) : 0} ${donutCirc}`;
-                      const dashOffset = -cumulative;
-                      cumulative += segLen;
-                      const isActive = hoveredCat === cat.id;
+                  {categoryStats.map((cat, idx) => {
+                    const fraction =
+                      totalProducts > 0 ? cat.count / totalProducts : 0;
+                    const segLen = fraction * donutCirc;
+                    const prevCount = categoryStats
+                      .slice(0, idx)
+                      .reduce((sum, item) => sum + item.count, 0);
+                    const dashOffset =
+                      totalProducts > 0 ? -(prevCount / totalProducts) * donutCirc : 0;
+                    const dashArray = `${ready ? Math.max(0, segLen - 3) : 0} ${donutCirc}`;
+                    const isActive = hoveredCat === cat.id;
 
-                      return (
-                        <circle
-                          key={cat.id}
-                          cx={donutSize / 2}
-                          cy={donutSize / 2}
-                          r={donutR}
-                          fill="none"
-                          stroke={cat.color}
-                          strokeWidth={isActive ? donutStroke + 4 : donutStroke}
-                          strokeDasharray={dashArray}
-                          strokeDashoffset={dashOffset}
-                          onMouseEnter={() => setHoveredCat(cat.id)}
-                          onMouseLeave={() => setHoveredCat(null)}
-                          className="cursor-pointer transition-all duration-500"
-                        />
-                      );
-                    });
-                  })()}
+                    return (
+                      <circle
+                        key={cat.id}
+                        cx={donutSize / 2}
+                        cy={donutSize / 2}
+                        r={donutR}
+                        fill="none"
+                        stroke={cat.color}
+                        strokeWidth={isActive ? donutStroke + 4 : donutStroke}
+                        strokeDasharray={dashArray}
+                        strokeDashoffset={dashOffset}
+                        onMouseEnter={() => setHoveredCat(cat.id)}
+                        onMouseLeave={() => setHoveredCat(null)}
+                        className="cursor-pointer transition-all duration-500"
+                      />
+                    );
+                  })}
                 </svg>
 
                 {/* Center Metric */}
