@@ -172,7 +172,7 @@ export default function ContactPage() {
   };
 
   const getWhatsAppMessageUrl = () => {
-    const text = `Bonjour ROBOLAB, je vous contacte depuis le site web.\nNom: ${formData.name}\nSociété: ${formData.company}\nVille: ${formData.city}\nObjet: ${formData.subject}\nMessage: ${formData.message}`;
+    const text = `Bonjour ROBOLAB, je vous contacte depuis le site web.\nNom: ${formData.name}\nSociété: ${formData.company}\nTéléphone: ${formData.phone}\nEmail: ${formData.email}\nVille: ${formData.city}\nObjet: ${formData.subject}\nMessage: ${formData.message}`;
     return `https://wa.me/${contactWhatsapp}?text=${encodeURIComponent(text)}`;
   };
 
@@ -564,6 +564,14 @@ export default function ContactPage() {
                     href={getWhatsAppMessageUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (!validateContactForm()) {
+                        e.preventDefault();
+                        setSubmitError(
+                          "Veuillez remplir tous les champs obligatoires marqués en rouge."
+                        );
+                      }
+                    }}
                     className="py-3 px-6 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-semibold text-xs rounded-full transition-colors flex items-center justify-center gap-2"
                   >
                     <MessageCircle className="w-4 h-4 text-[#4D7C0F]" />

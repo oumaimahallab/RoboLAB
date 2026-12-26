@@ -26,13 +26,39 @@ export function getNeonSql(): NeonQueryFunction<false, false> {
 }
 
 /**
+ * Retries transient Neon serverless cold-start / network errors up to 2 times.
+ */
+export async function withNeonRetry<T>(fn: () => Promise<T>): Promise<T> {
+  let lastErr: unknown;
+  const delays = [350, 900];
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTransient =
+        /fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|network|connecting to database|502|503|504/i.test(
+          msg
+        );
+      if (!isTransient || attempt === delays.length) {
+        throw err;
+      }
+      await new Promise((res) => setTimeout(res, delays[attempt]));
+    }
+  }
+  throw lastErr;
+}
+
+/**
  * Ensures all required Neon PostgreSQL tables exist (idempotent, runs once per process).
  */
 export async function ensureNeonSchema(): Promise<void> {
   if (!isNeonConfigured()) return;
   if (!schemaReadyPromise) {
-    schemaReadyPromise = (async () => {
+    schemaReadyPromise = withNeonRetry(async () => {
       const sql = getNeonSql();
+      // First query wakes up suspended Neon compute; retry wrapper handles cold-start blips
       await sql`
         CREATE TABLE IF NOT EXISTS products (
           id TEXT PRIMARY KEY,
@@ -102,7 +128,7 @@ export async function ensureNeonSchema(): Promise<void> {
       await sql`
         CREATE INDEX IF NOT EXISTS idx_contacts_created_at ON contacts (created_at DESC)
       `;
-    })().catch((err) => {
+    }).catch((err) => {
       // Allow retry on transient connection error
       schemaReadyPromise = null;
       throw err;
@@ -114,7 +140,9 @@ export async function ensureNeonSchema(): Promise<void> {
 export async function getKv<T>(key: string): Promise<T | null> {
   await ensureNeonSchema();
   const sql = getNeonSql();
-  const rows = await sql`SELECT value FROM site_kv WHERE key = ${key} LIMIT 1`;
+  const rows = await withNeonRetry(
+    () => sql`SELECT value FROM site_kv WHERE key = ${key} LIMIT 1`
+  );
   if (!rows || rows.length === 0) return null;
   return rows[0].value as T;
 }
@@ -123,12 +151,14 @@ export async function setKv(key: string, value: unknown): Promise<void> {
   await ensureNeonSchema();
   const sql = getNeonSql();
   const serialized = JSON.stringify(value);
-  await sql`
-    INSERT INTO site_kv (key, value, updated_at)
-    VALUES (${key}, ${serialized}::jsonb, NOW())
-    ON CONFLICT (key)
-    DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-  `;
+  await withNeonRetry(
+    () => sql`
+      INSERT INTO site_kv (key, value, updated_at)
+      VALUES (${key}, ${serialized}::jsonb, NOW())
+      ON CONFLICT (key)
+      DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+    `
+  );
 }
 
 export async function saveMediaUpload(

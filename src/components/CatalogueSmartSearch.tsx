@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
-import { Search, X, Layers, FolderOpen, Package, Plus, Check, Sparkles } from "lucide-react";
+import { Search, X, Layers, FolderOpen, Plus, Check, Sparkles, ArrowRight } from "lucide-react";
 import { CATALOGUE_RUBRIQUES, CatalogueRubrique } from "@/data/catalogueRubriques";
 import { Product } from "@/types";
 import { useQuote } from "@/context/QuoteContext";
@@ -123,7 +123,7 @@ export default function CatalogueSmartSearch({
 
     const results: SuggestionItem[] = [];
 
-    // 1. Match Rubriques A–Z
+    // 1. Match Rubriques (Categories A–Z)
     for (const r of rubriques) {
       const hay = normalizeText(`${r.name} ${r.familyLabel} ${r.description}`);
       if (hay.includes(q)) {
@@ -131,18 +131,19 @@ export default function CatalogueSmartSearch({
           type: "rubrique",
           id: `r-${r.id}`,
           title: r.name,
-          subtitle: `${r.familyLabel} • ${r.subcategories.length} catégorie${r.subcategories.length > 1 ? "s" : ""}`,
+          subtitle: `${r.familyLabel} • ${r.subcategories.length} sous-catégorie${r.subcategories.length > 1 ? "s" : ""}`,
           rubrique: r,
         });
       }
       if (results.length >= 5) break;
     }
 
-    // 2. Match Subcategories across all Rubriques
+    // 2. Match Subcategories (= Products) across all Rubriques
     let subCount = 0;
     for (const r of rubriques) {
       for (const sub of r.subcategories) {
-        if (normalizeText(sub).includes(q)) {
+        const subDesc = r.subcategoryDetails?.[sub]?.description || "";
+        if (normalizeText(`${sub} ${subDesc}`).includes(q)) {
           results.push({
             type: "subcategory",
             id: `s-${r.id}-${sub}`,
@@ -152,31 +153,14 @@ export default function CatalogueSmartSearch({
             subcategory: sub,
           });
           subCount++;
-          if (subCount >= 6) break;
+          if (subCount >= 8) break;
         }
       }
-      if (subCount >= 6) break;
-    }
-
-    // 3. Match live products from Admin DB
-    let prodCount = 0;
-    for (const p of products) {
-      const hay = normalizeText(`${p.name} ${p.brand} ${p.reference} ${p.subcategory || ""}`);
-      if (hay.includes(q)) {
-        results.push({
-          type: "product",
-          id: `p-${p.id}`,
-          title: p.name,
-          subtitle: `${p.brand} • Réf. ${p.reference}`,
-          product: p,
-        });
-        prodCount++;
-        if (prodCount >= 4) break;
-      }
+      if (subCount >= 8) break;
     }
 
     return results;
-  }, [value, products, rubriques]);
+  }, [value, rubriques]);
 
   // Reset keyboard highlight when query changes
   useEffect(() => {
@@ -337,14 +321,10 @@ export default function CatalogueSmartSearch({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-[#EEF2F6] flex items-center justify-center shrink-0">
-                        {item.type === "rubrique" && (
+                        {item.type === "rubrique" ? (
                           <Layers className="w-4 h-4 text-[#4D7C0F]" />
-                        )}
-                        {item.type === "subcategory" && (
+                        ) : (
                           <FolderOpen className="w-4 h-4 text-[#4D7C0F]" />
-                        )}
-                        {item.type === "product" && (
-                          <Package className="w-4 h-4 text-slate-600" />
                         )}
                       </div>
                       <div className="min-w-0">
@@ -357,28 +337,35 @@ export default function CatalogueSmartSearch({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => handleQuickAdd(e, item)}
-                      className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
-                        added
-                          ? "bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]"
-                          : "bg-[#EEF2F6] hover:bg-[#4D7C0F] text-slate-700 hover:text-white"
-                      }`}
-                      title="Ajouter au panier de devis"
-                    >
-                      {added ? (
-                        <>
-                          <Check className="w-3 h-3" />
-                          <span>Ajouté</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3 h-3" />
-                          <span>Devis</span>
-                        </>
-                      )}
-                    </button>
+                    {item.type === "subcategory" ? (
+                      <button
+                        type="button"
+                        onClick={(e) => handleQuickAdd(e, item)}
+                        className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                          added
+                            ? "bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]"
+                            : "bg-[#EEF2F6] hover:bg-[#4D7C0F] text-slate-700 hover:text-white"
+                        }`}
+                        title="Ajouter cette sous-catégorie au devis"
+                      >
+                        {added ? (
+                          <>
+                            <Check className="w-3 h-3" />
+                            <span>Ajouté</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3 h-3" />
+                            <span>Devis</span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-[#4D7C0F]">
+                        <span>Voir</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </span>
+                    )}
                   </div>
                 );
               })}

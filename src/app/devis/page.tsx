@@ -531,6 +531,14 @@ export default function DevisPage() {
                       href={generateWhatsAppUrl()}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (!validateDevisForm()) {
+                          e.preventDefault();
+                          setSubmitError(
+                            "Veuillez remplir tous les champs obligatoires marqués en rouge."
+                          );
+                        }
+                      }}
                       className="py-3 px-6 bg-lime-500 hover:bg-lime-400 text-slate-950 font-bold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
                     >
                       <MessageCircle className="w-4 h-4" />

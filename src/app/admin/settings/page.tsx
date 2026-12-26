@@ -31,9 +31,9 @@ export default function AdminSettingsPage() {
       return;
     }
 
-    if (newPassword.length < 5) {
+    if (newPassword.length < 8) {
       setError(
-        "Le nouveau mot de passe doit comporter au moins 5 caractères."
+        "Le nouveau mot de passe doit comporter au moins 8 caractères."
       );
       return;
     }
@@ -155,7 +155,7 @@ export default function AdminSettingsPage() {
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Au moins 5 caractères"
+                placeholder="Au moins 8 caractères"
                 className="w-full text-xs p-3 bg-[#F4F6F9] focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-colors"
               />
             </div>
@@ -256,12 +256,14 @@ export default function AdminSettingsPage() {
               Stockage Données :
             </span>
             <span className="font-mono text-slate-800">
-              data/products.json, brands.json, rubriques.json, quotes.json
+              Neon PostgreSQL (Serverless)
             </span>
           </div>
           <div className="p-3 bg-[#F4F6F9] rounded-xl border border-slate-200/70 flex flex-wrap justify-between gap-2">
-            <span className="text-slate-500 font-medium">Dossier Photos :</span>
-            <span className="font-mono text-slate-800">public/uploads/</span>
+            <span className="text-slate-500 font-medium">Stockage Médias :</span>
+            <span className="font-mono text-slate-800">
+              Neon media_uploads + /uploads/
+            </span>
           </div>
         </div>
       </div>

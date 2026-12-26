@@ -2,21 +2,17 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
-import { Menu, X, MessageCircle, Search, ChevronDown, ShoppingCart } from "lucide-react";
-import { useCms } from "@/context/CmsContext";
+import { Menu, X, Search, ChevronDown, ShoppingCart } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useQuote } from "@/context/QuoteContext";
 import EditableSection from "@/components/cms/EditableSection";
 import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
-import { PRODUCTS } from "@/data/products";
-import { Product } from "@/types";
+import { CATALOGUE_RUBRIQUES, CatalogueRubrique } from "@/data/catalogueRubriques";
 
 export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const { content } = useCms();
   const { refreshTrigger } = useAdmin();
   const { totalItems, openDrawer } = useQuote();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -24,7 +20,8 @@ export default function Header() {
   const [catalogueDropdownOpen, setCatalogueDropdownOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
-  const [liveProducts, setLiveProducts] = useState<Product[]>(PRODUCTS);
+  const [liveRubriques, setLiveRubriques] =
+    useState<CatalogueRubrique[]>(CATALOGUE_RUBRIQUES);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isHomePage = pathname === "/";
@@ -37,22 +34,19 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/products")
+    let active = true;
+    fetch("/api/rubriques", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && data.products) {
-          setLiveProducts(data.products);
+        if (active && data?.success && Array.isArray(data.rubriques) && data.rubriques.length > 0) {
+          setLiveRubriques(data.rubriques);
         }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [refreshTrigger]);
-
-  const headerData = content?.header || {
-    phoneDisplay: "06 79 70 62 24",
-    whatsappNumber: "212679706224",
-    email: "commercial@robolab-tech.com",
-    tagline: "VOTRE PARTENAIRE EN SOLUTIONS DE LABORATOIRE"
-  };
 
   const navLinks = [
     { name: "Accueil", href: "/" },
@@ -249,7 +243,7 @@ export default function Header() {
               className="hidden lg:block absolute left-4 right-4 top-full z-50"
             >
               <CatalogueAlphabetIndex
-                products={liveProducts}
+                rubriques={liveRubriques}
                 isDropdown
                 onClose={() => setCatalogueDropdownOpen(false)}
               />

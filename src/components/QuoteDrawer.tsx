@@ -301,6 +301,7 @@ export default function QuoteDrawer() {
     if (formData.company) msg += `Société : ${formData.company}\n`;
     if (formData.clientIce) msg += `ICE : ${formData.clientIce}\n`;
     if (formData.fullName) msg += `Contact : ${formData.fullName}\n`;
+    if (formData.phone) msg += `Téléphone : ${formData.phone}\n`;
     if (formData.city) msg += `Ville : ${formData.city}\n`;
     msg += `Merci de m'envoyer votre meilleure offre de prix et délais de livraison.`;
 

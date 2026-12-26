@@ -510,17 +510,25 @@ export default function CatalogueAlphabetIndex({
               >
                 {/* Card Visual Header */}
                 <div className="relative aspect-[16/10] w-full bg-[#E4E9F0] overflow-hidden">
-                  <img
-                    src={rubrique.image}
-                    alt={rubrique.name}
-                    loading="lazy"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                  {rubrique.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={rubrique.image}
+                      alt={rubrique.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
+                      <Layers className="w-7 h-7 opacity-50" />
+                      <span className="text-[11px] font-bold">Lettre {rubrique.letter}</span>
+                    </div>
+                  )}
                   <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/92 backdrop-blur-xs border border-slate-200/80 text-[10px] font-bold text-slate-700 shadow-2xs">
                     {rubrique.familyLabel}
                   </div>
                   <div className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-slate-900/75 backdrop-blur-xs text-white text-[10px] font-bold">
-                    {rubrique.subcategories.length} catégorie{rubrique.subcategories.length > 1 ? "s" : ""}
+                    {rubrique.subcategories.length} sous-catégorie{rubrique.subcategories.length > 1 ? "s" : ""}
                   </div>
                 </div>
 

@@ -36,7 +36,7 @@ const QuoteItemSchema = z.object({
 
 const DevisBodySchema = z.object({
   fullName: z.string().trim().min(2, "Nom complet requis").max(160),
-  company: z.string().trim().max(200).optional().default(""),
+  company: z.string().trim().min(1, "Société / laboratoire requis").max(200),
   clientIce: z.string().trim().min(3, "ICE Client requis").max(60),
   paymentMethod: z.string().trim().max(80).optional().default("Virement"),
   phone: z.string().trim().min(6, "Téléphone requis").max(40),
@@ -44,11 +44,8 @@ const DevisBodySchema = z.object({
     .string()
     .trim()
     .email("Adresse e-mail invalide")
-    .max(160)
-    .or(z.literal(""))
-    .optional()
-    .default(""),
-  city: z.string().trim().max(100).optional().default("Non précisée"),
+    .max(160),
+  city: z.string().trim().min(1, "Ville requise").max(100),
   sector: z.string().trim().max(120).optional().default("Général"),
   notes: z.string().trim().max(4000).optional().default(""),
   items: z.array(QuoteItemSchema).max(200).optional().default([]),

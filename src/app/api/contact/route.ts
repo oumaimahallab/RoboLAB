@@ -11,18 +11,15 @@ import {
 } from "@/lib/security";
 
 const ContactBodySchema = z.object({
-  name: z.string().trim().min(2, "Nom requis").max(160),
-  company: z.string().trim().max(200).optional().default("Non spécifiée"),
+  name: z.string().trim().min(2, "Nom et prénom requis").max(160),
+  company: z.string().trim().min(1, "Société / laboratoire requis").max(200),
   email: z
     .string()
     .trim()
     .email("Adresse e-mail invalide")
-    .max(160)
-    .or(z.literal(""))
-    .optional()
-    .default(""),
-  phone: z.string().trim().max(40).optional().default(""),
-  city: z.string().trim().max(100).optional().default("Casablanca"),
+    .max(160),
+  phone: z.string().trim().min(6, "Numéro de téléphone requis").max(40),
+  city: z.string().trim().min(1, "Ville requise").max(100),
   subject: z
     .string()
     .trim()

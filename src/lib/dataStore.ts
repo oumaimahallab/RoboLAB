@@ -511,6 +511,7 @@ export interface StoredContact {
   city: string;
   subject: string;
   message: string;
+  status?: string;
   createdAt: string;
   recipientEmail: string;
 }
@@ -522,9 +523,13 @@ export async function getStoredQuotes(): Promise<StoredQuote[]> {
     const rows = await sql`
       SELECT data FROM quotes ORDER BY created_at DESC
     `;
-    return rows.map((r) => r.data as StoredQuote);
+    return rows
+      .map((r) => r.data as StoredQuote)
+      .filter((q) => !String(q?.id || "").startsWith("CT-"));
   }
-  return readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
+  return readLocalJson<StoredQuote[]>(QUOTES_FILE, []).filter(
+    (q) => !String(q?.id || "").startsWith("CT-")
+  );
 }
 
 export async function saveStoredQuote(quote: StoredQuote): Promise<void> {
@@ -569,44 +574,116 @@ export async function updateStoredQuote(
   if (isNeonConfigured()) {
     await ensureNeonSchema();
     const sql = getNeonSql();
-    const rows = await sql`
-      SELECT id, data FROM quotes WHERE id = ${id} OR quote_reference = ${id} LIMIT 1
+
+    if (!id.startsWith("CT-")) {
+      const rows = await sql`
+        SELECT id, data FROM quotes WHERE id = ${id} OR quote_reference = ${id} LIMIT 1
+      `;
+      if (rows.length > 0) {
+        const current = rows[0].data as StoredQuote;
+        const nextStatus = patch.status !== undefined ? patch.status : current.status;
+        const updated: StoredQuote = {
+          ...current,
+          status: nextStatus,
+          ...(patch.items !== undefined ? { items: patch.items } : {}),
+          ...(patch.clientIce !== undefined ? { clientIce: patch.clientIce } : {}),
+          ...(patch.paymentMethod !== undefined
+            ? { paymentMethod: patch.paymentMethod }
+            : {}),
+        };
+        await sql`
+          UPDATE quotes
+          SET status = ${nextStatus}, data = ${JSON.stringify(updated)}::jsonb
+          WHERE id = ${rows[0].id as string}
+        `;
+        return updated;
+      }
+    }
+
+    // Contact record status update (CT-*)
+    const contactRows = await sql`
+      SELECT id, data FROM contacts WHERE id = ${id} LIMIT 1
     `;
-    if (rows.length === 0) return null;
-    const current = rows[0].data as StoredQuote;
-    const nextStatus = patch.status !== undefined ? patch.status : current.status;
-    const updated: StoredQuote = {
-      ...current,
-      status: nextStatus,
-      ...(patch.items !== undefined ? { items: patch.items } : {}),
-      ...(patch.clientIce !== undefined ? { clientIce: patch.clientIce } : {}),
-      ...(patch.paymentMethod !== undefined
-        ? { paymentMethod: patch.paymentMethod }
-        : {}),
+    if (contactRows.length === 0) return null;
+    const currentContact = contactRows[0].data as StoredContact;
+    const nextContactStatus =
+      patch.status !== undefined
+        ? patch.status
+        : currentContact.status || "Nouveau";
+    const updatedContact: StoredContact = {
+      ...currentContact,
+      status: nextContactStatus,
     };
     await sql`
-      UPDATE quotes
-      SET status = ${nextStatus}, data = ${JSON.stringify(updated)}::jsonb
-      WHERE id = ${rows[0].id as string}
+      UPDATE contacts
+      SET data = ${JSON.stringify(updatedContact)}::jsonb
+      WHERE id = ${contactRows[0].id as string}
     `;
-    return updated;
+    // Clean up any legacy mirrored row in quotes table
+    await sql`DELETE FROM quotes WHERE id = ${id}`;
+
+    return {
+      id: updatedContact.id,
+      quoteReference: updatedContact.id,
+      fullName: updatedContact.name,
+      company: updatedContact.company || "Particulier",
+      phone: updatedContact.phone,
+      email: updatedContact.email,
+      city: updatedContact.city,
+      sector: updatedContact.subject,
+      notes: updatedContact.message,
+      items: [],
+      totalItems: 0,
+      status: nextContactStatus,
+      createdAt: updatedContact.createdAt,
+      recipientEmail: updatedContact.recipientEmail,
+    };
   }
 
-  const quotes = readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
-  const idx = quotes.findIndex((q) => q.id === id || q.quoteReference === id);
-  if (idx === -1) return null;
-  const current = quotes[idx];
-  quotes[idx] = {
-    ...current,
-    ...(patch.status !== undefined ? { status: patch.status } : {}),
-    ...(patch.items !== undefined ? { items: patch.items } : {}),
-    ...(patch.clientIce !== undefined ? { clientIce: patch.clientIce } : {}),
-    ...(patch.paymentMethod !== undefined
-      ? { paymentMethod: patch.paymentMethod }
-      : {}),
+  if (!id.startsWith("CT-")) {
+    const quotes = readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
+    const idx = quotes.findIndex((q) => q.id === id || q.quoteReference === id);
+    if (idx !== -1) {
+      const current = quotes[idx];
+      quotes[idx] = {
+        ...current,
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.items !== undefined ? { items: patch.items } : {}),
+        ...(patch.clientIce !== undefined ? { clientIce: patch.clientIce } : {}),
+        ...(patch.paymentMethod !== undefined
+          ? { paymentMethod: patch.paymentMethod }
+          : {}),
+      };
+      writeJsonAtomic(QUOTES_FILE, quotes);
+      return quotes[idx];
+    }
+  }
+
+  const contacts = readLocalJson<StoredContact[]>(CONTACTS_FILE, []);
+  const cIdx = contacts.findIndex((c) => c.id === id);
+  if (cIdx === -1) return null;
+  const nextStatus =
+    patch.status !== undefined
+      ? patch.status
+      : contacts[cIdx].status || "Nouveau";
+  contacts[cIdx] = { ...contacts[cIdx], status: nextStatus };
+  writeJsonAtomic(CONTACTS_FILE, contacts);
+  return {
+    id: contacts[cIdx].id,
+    quoteReference: contacts[cIdx].id,
+    fullName: contacts[cIdx].name,
+    company: contacts[cIdx].company || "Particulier",
+    phone: contacts[cIdx].phone,
+    email: contacts[cIdx].email,
+    city: contacts[cIdx].city,
+    sector: contacts[cIdx].subject,
+    notes: contacts[cIdx].message,
+    items: [],
+    totalItems: 0,
+    status: nextStatus,
+    createdAt: contacts[cIdx].createdAt,
+    recipientEmail: contacts[cIdx].recipientEmail,
   };
-  writeJsonAtomic(QUOTES_FILE, quotes);
-  return quotes[idx];
 }
 
 export async function getStoredContacts(): Promise<StoredContact[]> {
@@ -616,43 +693,35 @@ export async function getStoredContacts(): Promise<StoredContact[]> {
     const rows = await sql`
       SELECT data FROM contacts ORDER BY created_at DESC
     `;
-    return rows.map((r) => r.data as StoredContact);
+    return rows.map((r) => {
+      const c = r.data as StoredContact;
+      return { ...c, status: c.status || "Nouveau" };
+    });
   }
-  return readLocalJson<StoredContact[]>(CONTACTS_FILE, []);
+  return readLocalJson<StoredContact[]>(CONTACTS_FILE, []).map((c) => ({
+    ...c,
+    status: c.status || "Nouveau",
+  }));
 }
 
 export async function saveStoredContact(contact: StoredContact): Promise<void> {
+  const normalized: StoredContact = {
+    ...contact,
+    status: contact.status || "Nouveau",
+  };
   if (isNeonConfigured()) {
     await ensureNeonSchema();
     const sql = getNeonSql();
     await sql`
       INSERT INTO contacts (id, data, created_at)
-      VALUES (${contact.id}, ${JSON.stringify(contact)}::jsonb, ${contact.createdAt}::timestamptz)
+      VALUES (${normalized.id}, ${JSON.stringify(normalized)}::jsonb, ${normalized.createdAt}::timestamptz)
       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data
     `;
   } else {
     const list = readLocalJson<StoredContact[]>(CONTACTS_FILE, []);
-    list.unshift(contact);
+    list.unshift(normalized);
     writeJsonAtomic(CONTACTS_FILE, list);
   }
-
-  // Also mirror into quotes for unified /admin/requests inbox
-  await saveStoredQuote({
-    id: contact.id,
-    quoteReference: contact.id,
-    fullName: contact.name,
-    company: contact.company || "Particulier",
-    phone: contact.phone,
-    email: contact.email,
-    city: contact.city,
-    sector: contact.subject,
-    notes: contact.message,
-    items: [],
-    totalItems: 0,
-    status: "Nouveau (Contact)",
-    createdAt: contact.createdAt,
-    recipientEmail: contact.recipientEmail,
-  });
 }
 
 export async function deleteStoredRequest(id: string): Promise<void> {

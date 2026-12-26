@@ -1,18 +1,20 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Search,
   MessageCircle,
   Plus,
+  Check,
   ArrowLeft,
   FileCheck,
 } from "lucide-react";
-import ProductCard from "@/components/ProductCard";
-import ProductModal from "@/components/ProductModal";
 import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
-import CatalogueSmartSearch from "@/components/CatalogueSmartSearch";
+import CatalogueSmartSearch, {
+  buildQuoteProductFromRubrique,
+} from "@/components/CatalogueSmartSearch";
 import { CatalogueRubrique } from "@/data/catalogueRubriques";
 import { Product, Category } from "@/types";
 import { siteConfig } from "@/config/site";
@@ -49,14 +51,13 @@ function CatalogueContent({
       ? "cards"
       : "index"
   );
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [productsList, setProductsList] = useState<Product[]>(initialProducts);
   const [categoriesList, setCategoriesList] =
     useState<Category[]>(initialCategories);
   const [rubriquesList, setRubriquesList] =
     useState<CatalogueRubrique[]>(initialRubriques);
-  const { refreshTrigger, isAdmin, editMode, setEditingProduct } = useAdmin();
-  const { totalItems, openDrawer } = useQuote();
+  const { refreshTrigger, isAdmin, editMode } = useAdmin();
+  const { items: quoteItems, addToQuote, totalItems, openDrawer } = useQuote();
 
   // Only re-fetch when admin triggers an inline refresh (initial data already comes fresh from Neon on server)
   useEffect(() => {
@@ -112,36 +113,44 @@ function CatalogueContent({
     return () => window.clearTimeout(timer);
   }, [searchParams]);
 
-  // Filtered products list (for search or subcategory view)
-  const filteredProducts = useMemo(() => {
-    return productsList.filter((product) => {
-      if (selectedCategory !== "all" && product.category !== selectedCategory) {
-        return false;
+  // Filtered subcategories list (for search view — subcategories ARE the products)
+  const filteredSubcategories = useMemo(() => {
+    const normalize = (s: string) =>
+      s
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    const q = normalize(searchQuery);
+    const results: Array<{
+      rubrique: CatalogueRubrique;
+      subcategory: string;
+      image?: string;
+      description?: string;
+    }> = [];
+
+    for (const rub of rubriquesList) {
+      if (selectedCategory !== "all" && rub.familyId !== selectedCategory) {
+        continue;
       }
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesName = product.name.toLowerCase().includes(query);
-        const matchesRef = product.reference.toLowerCase().includes(query);
-        const matchesBrand = product.brand.toLowerCase().includes(query);
-        const matchesSubcat = (product.subcategory || "")
-          .toLowerCase()
-          .includes(query);
-        const matchesCat = (product.categoryLabel || "")
-          .toLowerCase()
-          .includes(query);
-        if (
-          !matchesName &&
-          !matchesRef &&
-          !matchesBrand &&
-          !matchesSubcat &&
-          !matchesCat
-        ) {
-          return false;
+      for (const sub of rub.subcategories) {
+        const detail = rub.subcategoryDetails?.[sub];
+        if (q) {
+          const hay = normalize(
+            `${sub} ${rub.name} ${rub.familyLabel} ${detail?.description || ""}`
+          );
+          if (!hay.includes(q)) continue;
         }
+        results.push({
+          rubrique: rub,
+          subcategory: sub,
+          image: detail?.image,
+          description: detail?.description,
+        });
       }
-      return true;
-    });
-  }, [productsList, selectedCategory, searchQuery]);
+    }
+    return results;
+  }, [rubriquesList, selectedCategory, searchQuery]);
 
   const resetFilters = () => {
     setSelectedCategory("all");
@@ -163,11 +172,11 @@ function CatalogueContent({
         {/* Page Header */}
         <div className="bg-[#F8FAFC] rounded-3xl p-6 md:p-8 border border-slate-300/60 shadow-xs">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-            <div>
+            <div className="min-w-0">
               <span className="text-xs font-bold uppercase tracking-widest text-[#4D7C0F]">
                 Catalogue Matériel &amp; Consommables
               </span>
-              <h1 className="text-2xl md:text-3xl font-black text-slate-900 mt-1">
+              <h1 className="text-2xl md:text-3xl font-black text-slate-900 mt-1 leading-tight">
                 Nos Équipements de Laboratoire
               </h1>
               <p className="text-xs text-slate-600 mt-1">
@@ -176,73 +185,37 @@ function CatalogueContent({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {isAdmin && editMode && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditingProduct({
-                      name: "",
-                      reference: "",
-                      brand: "",
-                      category:
-                        selectedCategory !== "all"
-                          ? selectedCategory
-                          : "instruments",
-                      categoryLabel:
-                        categoriesList.find((c) => c.id === selectedCategory)
-                          ?.name || "Instruments",
-                      subcategory: "Général",
-                      price: "Sur devis",
-                      inStock: true,
-                      image: "",
-                      shortDescription: "",
-                      description: "",
-                      specifications: [
-                        { name: "Portée max", value: "" },
-                        { name: "Précision", value: "" },
-                      ],
-                      features: ["Conforme ISO / BPF"],
-                      applications: ["Contrôle Qualité"],
-                    })
-                  }
-                  className="px-4 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer"
-                  title="Ajouter directement un produit dans ce catalogue"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Ajouter un Produit</span>
-                </button>
-              )}
-
+            <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 shrink-0">
               {/* Smart Search with Instant Suggestions */}
-              <CatalogueSmartSearch
-                products={productsList}
-                rubriques={rubriquesList}
-                value={searchQuery}
-                onChange={(val) => {
-                  setSearchQuery(val);
-                  if (!val.trim() && viewMode === "cards") {
+              <div className="w-full sm:w-72 xl:w-80">
+                <CatalogueSmartSearch
+                  products={productsList}
+                  rubriques={rubriquesList}
+                  value={searchQuery}
+                  onChange={(val) => {
+                    setSearchQuery(val);
+                    if (!val.trim() && viewMode === "cards") {
+                      setViewMode("index");
+                    }
+                  }}
+                  onSelectRubrique={(rubrique, autoExpand) => {
+                    setSelectedCategory("all");
+                    setSelectedRubriqueId(rubrique.id);
+                    setExpandRubriqueSubs(Boolean(autoExpand));
                     setViewMode("index");
-                  }
-                }}
-                onSelectRubrique={(rubrique, autoExpand) => {
-                  setSelectedCategory("all");
-                  setSelectedRubriqueId(rubrique.id);
-                  setExpandRubriqueSubs(Boolean(autoExpand));
-                  setViewMode("index");
-                }}
-                onSelectProduct={(product) => setSelectedProduct(product)}
-                onSubmitSearch={(q) => {
-                  setSearchQuery(q);
-                  setViewMode("cards");
-                }}
-              />
+                  }}
+                  onSubmitSearch={(q) => {
+                    setSearchQuery(q);
+                    setViewMode("cards");
+                  }}
+                />
+              </div>
 
               {/* Multi-Equipment Quote Cart Button */}
               <button
                 type="button"
                 onClick={openDrawer}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-xs transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                 title="Voir ma sélection de devis"
               >
                 <FileCheck className="w-4 h-4" />
@@ -253,6 +226,17 @@ function CatalogueContent({
                   </span>
                 )}
               </button>
+
+              {isAdmin && editMode && (
+                <Link
+                  href="/admin/rubriques"
+                  className="px-4 py-2.5 rounded-full bg-[#0B1220] hover:bg-slate-800 text-white font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-xs shrink-0 whitespace-nowrap"
+                  title="Gérer les sous-catégories dans l'administration"
+                >
+                  <Plus className="w-4 h-4 text-[#A3E635]" />
+                  <span>Gérer Catalogue</span>
+                </Link>
+              )}
             </div>
           </div>
 
@@ -297,10 +281,9 @@ function CatalogueContent({
             initialRubriqueId={selectedRubriqueId}
             initialExpandSubcategories={expandRubriqueSubs}
             onSelectSubcategory={handleSelectSubcategory}
-            onSelectProduct={(p) => setSelectedProduct(p)}
           />
         ) : (
-          /* VIEW 2: FULL-WIDTH SEARCH / SUBCATEGORY RESULTS */
+          /* VIEW 2: FULL-WIDTH SUBCATEGORY SEARCH RESULTS */
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
@@ -318,12 +301,12 @@ function CatalogueContent({
               {searchQuery && (
                 <span className="text-xs text-slate-600">
                   Résultats pour <strong>« {searchQuery} »</strong> (
-                  {filteredProducts.length})
+                  {filteredSubcategories.length})
                 </span>
               )}
             </div>
 
-            {filteredProducts.length === 0 ? (
+            {filteredSubcategories.length === 0 ? (
               <div className="bg-[#F8FAFC] rounded-2xl border border-slate-300/60 p-10 text-center space-y-4">
                 <div className="w-14 h-14 rounded-full bg-[#E7EFE0] text-[#4D7C0F] mx-auto flex items-center justify-center">
                   <Search className="w-6 h-6" />
@@ -331,7 +314,7 @@ function CatalogueContent({
                 <h3 className="text-base font-bold text-slate-900">
                   {searchQuery
                     ? `Référence « ${searchQuery} » disponible sur commande`
-                    : "Aucun équipement trouvé"}
+                    : "Aucune sous-catégorie trouvée"}
                 </h3>
                 <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
                   Notre catalogue physique compte plus de 2 500 références.
@@ -362,25 +345,94 @@ function CatalogueContent({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {filteredProducts.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onOpenDetails={(p) => setSelectedProduct(p)}
-                  />
-                ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {filteredSubcategories.map((entry, idx) => {
+                  const subQuoteProd = buildQuoteProductFromRubrique(
+                    entry.rubrique,
+                    entry.subcategory
+                  );
+                  const isSubInQuote = quoteItems.some(
+                    (it) => it.product.id === subQuoteProd.id
+                  );
+                  const hasSubImg = Boolean(entry.image && entry.image.trim());
+                  const subWa = `https://wa.me/${siteConfig.contact.whatsapp}?text=${encodeURIComponent(
+                    `Bonjour ROBOLAB, je souhaite un devis pour : ${entry.rubrique.name} — ${entry.subcategory}.`
+                  )}`;
+
+                  return (
+                    <div
+                      key={`${entry.rubrique.id}-${entry.subcategory}-${idx}`}
+                      className="group rounded-2xl bg-white border border-slate-300/60 hover:border-[#4D7C0F]/60 shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between overflow-hidden"
+                    >
+                      {hasSubImg && (
+                        <div className="relative aspect-[16/10] w-full bg-white border-b border-slate-100 p-3 flex items-center justify-center overflow-hidden">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={entry.image}
+                            alt={entry.subcategory}
+                            loading="lazy"
+                            className="max-h-full max-w-full w-auto h-auto object-contain group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                      )}
+                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#4D7C0F]">
+                            {entry.rubrique.name} • {entry.rubrique.familyLabel}
+                          </span>
+                          <h3 className="text-sm font-black text-slate-900 leading-snug">
+                            {entry.subcategory}
+                          </h3>
+                          {entry.description && (
+                            <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                              {entry.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addToQuote(subQuoteProd, 1, undefined, false)
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                              isSubInQuote
+                                ? "bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]"
+                                : "bg-[#EEF2F6] hover:bg-[#4D7C0F] text-slate-800 hover:text-white"
+                            }`}
+                          >
+                            {isSubInQuote ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Ajouté au devis</span>
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Ajouter au devis</span>
+                              </>
+                            )}
+                          </button>
+
+                          <a
+                            href={subWa}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`WhatsApp : ${entry.subcategory}`}
+                            className="p-2 rounded-xl bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-600 hover:text-[#4D7C0F] transition-colors"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         )}
       </div>
-
-      {/* Product Detail Modal */}
-      <ProductModal
-        product={selectedProduct}
-        onClose={() => setSelectedProduct(null)}
-      />
     </div>
   );
 }

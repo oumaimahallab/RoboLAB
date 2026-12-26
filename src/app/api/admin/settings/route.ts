@@ -49,12 +49,12 @@ export async function POST(req: Request) {
       );
     }
 
-    if (newPassword.length < 12) {
+    if (newPassword.length < 8) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "Le nouveau mot de passe doit comporter au moins 12 caractères.",
+            "Le nouveau mot de passe doit comporter au moins 8 caractères.",
         },
         { status: 400 }
       );
