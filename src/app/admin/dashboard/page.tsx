@@ -14,8 +14,9 @@ import {
   Award,
   Layers,
   Settings,
+  Sparkles,
 } from "lucide-react";
-import { Product } from "@/types";
+import { CatalogueRubrique } from "@/data/catalogueRubriques";
 import { siteConfig } from "@/config/site";
 import DashboardAnalytics from "@/components/admin/DashboardAnalytics";
 
@@ -46,11 +47,11 @@ interface DashboardRequestRecord {
 }
 
 export default function AdminDashboardPage() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const [rubriques, setRubriques] = useState<CatalogueRubrique[]>([]);
+  const [familiesCount, setFamiliesCount] = useState<number>(0);
   const [quotes, setQuotes] = useState<DashboardRequestRecord[]>([]);
   const [contacts, setContacts] = useState<DashboardRequestRecord[]>([]);
-  const [brandsCount, setBrandsCount] = useState<number>(35);
-  const [rubriquesCount, setRubriquesCount] = useState<number>(0);
+  const [brandsCount, setBrandsCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [inboxMode, setInboxMode] = useState<"pending" | "all">("pending");
   const [markingId, setMarkingId] = useState<string | null>(null);
@@ -64,16 +65,13 @@ export default function AdminDashboardPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [prodRes, reqRes, brandsRes, rubRes] = await Promise.all([
-        fetch("/api/products").then((r) => r.json()).catch(() => null),
+      const [reqRes, brandsRes, rubRes, catRes] = await Promise.all([
         fetch("/api/admin/requests").then((r) => r.json()).catch(() => null),
         fetch("/api/admin/brands").then((r) => r.json()).catch(() => null),
         fetch("/api/admin/rubriques").then((r) => r.json()).catch(() => null),
+        fetch("/api/admin/categories").then((r) => r.json()).catch(() => null),
       ]);
 
-      if (prodRes?.success) {
-        setProducts(prodRes.products || []);
-      }
       if (reqRes?.success) {
         setQuotes(reqRes.quotes || []);
         setContacts(reqRes.contacts || []);
@@ -81,8 +79,11 @@ export default function AdminDashboardPage() {
       if (brandsRes?.success) {
         setBrandsCount(brandsRes.total ?? brandsRes.brands?.length ?? 0);
       }
-      if (rubRes?.success) {
-        setRubriquesCount(rubRes.total ?? rubRes.rubriques?.length ?? 0);
+      if (rubRes?.success && Array.isArray(rubRes.rubriques)) {
+        setRubriques(rubRes.rubriques);
+      }
+      if (catRes?.success && Array.isArray(catRes.categories)) {
+        setFamiliesCount(catRes.categories.length);
       }
     } catch (err) {
       console.error("Erreur chargement dashboard:", err);
@@ -181,7 +182,7 @@ export default function AdminDashboardPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href="/admin/products?new=1"
+            href="/admin/rubriques"
             className="px-4 py-2.5 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white font-bold text-xs transition-colors shadow-xs inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
@@ -200,11 +201,11 @@ export default function AdminDashboardPage() {
 
       {/* ANIMATED ANALYTICS SECTION (Circular Rings + Gradient Waves + Donut + 7-Day Bars) */}
       <DashboardAnalytics
-        products={products}
+        rubriques={rubriques}
+        familiesCount={familiesCount}
         quotes={quotes}
         contacts={contacts}
         brandsCount={brandsCount}
-        rubriquesCount={rubriquesCount}
         loading={loading}
       />
 
@@ -397,16 +398,22 @@ export default function AdminDashboardPage() {
           <div className="space-y-1.5">
             {[
               {
+                href: "/admin/rubriques",
+                label: "Catalogue (Sous-catégories)",
+                desc: "Ajouter ou modifier vos produits",
+                icon: Layers,
+              },
+              {
+                href: "/admin/customisation",
+                label: "Customisation",
+                desc: "Familles principales & Catégories A–Z",
+                icon: Sparkles,
+              },
+              {
                 href: "/admin/brands",
                 label: "Gérer les Fabricants",
                 desc: "Ajouter ou retirer un logo",
                 icon: Award,
-              },
-              {
-                href: "/admin/rubriques",
-                label: "Rubriques A–Z",
-                desc: "Organiser les familles",
-                icon: Layers,
               },
               {
                 href: "/admin/content",

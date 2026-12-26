@@ -25,11 +25,11 @@ import {
   Sparkles,
 } from "lucide-react";
 
-type QuickProduct = {
-  id: string;
+type QuickSubcategory = {
+  rubriqueId: string;
+  rubriqueName: string;
+  familyLabel: string;
   name: string;
-  reference: string;
-  brand?: string;
 };
 
 type QuickRequest = {
@@ -57,7 +57,7 @@ export default function AdminLayout({
   // Global Quick Search (Ctrl+K)
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [quickProducts, setQuickProducts] = useState<QuickProduct[]>([]);
+  const [quickSubcategories, setQuickSubcategories] = useState<QuickSubcategory[]>([]);
   const [quickRequests, setQuickRequests] = useState<QuickRequest[]>([]);
   const [searchLoaded, setSearchLoaded] = useState(false);
 
@@ -103,11 +103,28 @@ export default function AdminLayout({
   useEffect(() => {
     if (!searchOpen || searchLoaded) return;
     Promise.all([
-      fetch("/api/products").then((r) => r.json()).catch(() => null),
+      fetch("/api/admin/rubriques").then((r) => r.json()).catch(() => null),
       fetch("/api/admin/requests").then((r) => r.json()).catch(() => null),
-    ]).then(([prodData, reqData]) => {
-      if (prodData?.success && Array.isArray(prodData.products)) {
-        setQuickProducts(prodData.products);
+    ]).then(([rubData, reqData]) => {
+      if (rubData?.success && Array.isArray(rubData.rubriques)) {
+        const flattened: QuickSubcategory[] = [];
+        for (const rub of rubData.rubriques as Array<{
+          id: string;
+          name: string;
+          familyLabel: string;
+          subcategories?: string[];
+        }>) {
+          const subs = Array.isArray(rub.subcategories) ? rub.subcategories : [];
+          for (const sub of subs) {
+            flattened.push({
+              rubriqueId: rub.id,
+              rubriqueName: rub.name,
+              familyLabel: rub.familyLabel || "",
+              name: sub,
+            });
+          }
+        }
+        setQuickSubcategories(flattened);
       }
       if (reqData?.success) {
         const all = [
@@ -138,7 +155,7 @@ export default function AdminLayout({
       name: "Catalogue",
       href: "/admin/rubriques",
       icon: Layers,
-      matchPaths: ["/admin/rubriques", "/admin/products"],
+      matchPaths: ["/admin/rubriques"],
     },
     {
       name: "Customisation",
@@ -164,8 +181,6 @@ export default function AdminLayout({
 
   const breadcrumb = useMemo(() => {
     if (pathname?.startsWith("/admin/requests")) return ["Admin", "Demandes & Devis"];
-    if (pathname?.startsWith("/admin/products/create")) return ["Catalogue", "Nouveau Produit"];
-    if (pathname?.startsWith("/admin/products")) return ["Catalogue", "Produits"];
     if (pathname?.startsWith("/admin/rubriques")) return ["Catalogue", "Sous-catégories"];
     if (pathname?.startsWith("/admin/brands")) return ["Customisation", "Fabricants"];
     if (pathname?.startsWith("/admin/customisation")) return ["Customisation", "Familles & Catégories"];
@@ -174,18 +189,18 @@ export default function AdminLayout({
     return ["Admin", "Tableau de bord"];
   }, [pathname]);
 
-  const filteredProducts = useMemo(() => {
+  const filteredSubcategories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return quickProducts.slice(0, 4);
-    return quickProducts
+    if (!q) return quickSubcategories.slice(0, 4);
+    return quickSubcategories
       .filter(
-        (p) =>
-          p.name?.toLowerCase().includes(q) ||
-          p.reference?.toLowerCase().includes(q) ||
-          p.brand?.toLowerCase().includes(q)
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          s.rubriqueName.toLowerCase().includes(q) ||
+          s.familyLabel.toLowerCase().includes(q)
       )
       .slice(0, 6);
-  }, [quickProducts, searchQuery]);
+  }, [quickSubcategories, searchQuery]);
 
   const filteredRequests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -244,11 +259,11 @@ export default function AdminLayout({
           </button>
 
           <Link
-            href="/admin/products?new=1"
+            href="/admin/rubriques"
             className="px-3 py-1.5 rounded-lg bg-[#4D7C0F] text-white text-[11px] font-bold inline-flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Produit</span>
+            <span>Catalogue</span>
           </Link>
 
           <button
@@ -295,12 +310,12 @@ export default function AdminLayout({
 
           {/* Primary CTA */}
           <Link
-            href="/admin/products?new=1"
+            href="/admin/rubriques"
             onClick={() => setSidebarOpen(false)}
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4D7C0F] hover:bg-[#5A9112] text-white text-xs font-bold shadow-md shadow-[#4D7C0F]/20 transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>Nouveau Produit</span>
+            <span>Ajouter un produit</span>
           </Link>
 
           {/* Navigation */}
@@ -553,7 +568,7 @@ export default function AdminLayout({
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      onClick={() => navigateFromSearch("/admin/products?new=1")}
+                      onClick={() => navigateFromSearch("/admin/rubriques")}
                       className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#E7EFE0]/70 hover:bg-[#E7EFE0] text-[#3F6212] text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>+ Ajouter un produit</span>
@@ -571,28 +586,28 @@ export default function AdminLayout({
                 </div>
               )}
 
-              {filteredProducts.length > 0 && (
+              {filteredSubcategories.length > 0 && (
                 <div className="space-y-1">
                   <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Produits ({filteredProducts.length})
+                    Produits / Sous-catégories ({filteredSubcategories.length})
                   </p>
-                  {filteredProducts.map((p) => (
+                  {filteredSubcategories.map((item, idx) => (
                     <button
-                      key={p.id}
+                      key={`${item.rubriqueId}-${item.name}-${idx}`}
                       type="button"
                       onClick={() =>
                         navigateFromSearch(
-                          `/admin/products?edit=${encodeURIComponent(p.id)}`
+                          `/admin/rubriques?rubrique=${encodeURIComponent(item.rubriqueId)}`
                         )
                       }
                       className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 text-left transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-900 truncate">
-                          {p.name}
+                          {item.name}
                         </p>
-                        <p className="text-[11px] text-slate-500 font-mono">
-                          {p.reference} {p.brand ? `• ${p.brand}` : ""}
+                        <p className="text-[11px] text-slate-500">
+                          {item.rubriqueName} {item.familyLabel ? `• ${item.familyLabel}` : ""}
                         </p>
                       </div>
                       <span className="text-[11px] font-semibold text-[#4D7C0F] shrink-0">
@@ -632,7 +647,7 @@ export default function AdminLayout({
                 </div>
               )}
 
-              {filteredProducts.length === 0 && filteredRequests.length === 0 && (
+              {filteredSubcategories.length === 0 && filteredRequests.length === 0 && (
                 <p className="py-8 text-center text-xs text-slate-500">
                   Aucun résultat pour « {searchQuery} ».
                 </p>

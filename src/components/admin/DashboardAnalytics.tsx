@@ -11,7 +11,7 @@ import {
   Layers,
   TrendingUp,
 } from "lucide-react";
-import { Product } from "@/types";
+import { CatalogueRubrique } from "@/data/catalogueRubriques";
 
 interface AnalyticsRequestItem {
   id?: string;
@@ -23,11 +23,11 @@ interface AnalyticsRequestItem {
 }
 
 interface DashboardAnalyticsProps {
-  products: Product[];
+  rubriques: CatalogueRubrique[];
+  familiesCount: number;
   quotes: AnalyticsRequestItem[];
   contacts: AnalyticsRequestItem[];
   brandsCount: number;
-  rubriquesCount: number;
   loading: boolean;
 }
 
@@ -95,11 +95,11 @@ function CircularRing({
 }
 
 export default function DashboardAnalytics({
-  products,
+  rubriques,
+  familiesCount,
   quotes,
   contacts,
   brandsCount,
-  rubriquesCount,
   loading,
 }: DashboardAnalyticsProps) {
   const [ready, setReady] = useState(false);
@@ -111,11 +111,29 @@ export default function DashboardAnalytics({
     return () => clearTimeout(t);
   }, []);
 
-  const totalProducts = products.length;
-  const outOfStock = products.filter((p) => p.inStock === false).length;
-  const inStock = totalProducts - outOfStock;
-  const inStockPct =
-    totalProducts > 0 ? Math.round((inStock / totalProducts) * 100) : 100;
+  // Subcategories are the products in the Robolab catalogue
+  const { totalSubcategories, enrichedSubcategories } = useMemo(() => {
+    let total = 0;
+    let enriched = 0;
+    rubriques.forEach((rub) => {
+      const subs = Array.isArray(rub.subcategories) ? rub.subcategories : [];
+      total += subs.length;
+      const details = rub.subcategoryDetails || {};
+      subs.forEach((subName) => {
+        const d = details[subName];
+        if (d && (d.image?.trim() || d.description?.trim())) {
+          enriched += 1;
+        }
+      });
+    });
+    return { totalSubcategories: total, enrichedSubcategories: enriched };
+  }, [rubriques]);
+
+  const rubriquesCount = rubriques.length;
+  const enrichedPct =
+    totalSubcategories > 0
+      ? Math.round((enrichedSubcategories / totalSubcategories) * 100)
+      : 100;
 
   const allRequests = useMemo(
     () => [
@@ -142,26 +160,30 @@ export default function DashboardAnalytics({
       ? Math.round((quotes.length / allRequests.length) * 100)
       : 100;
 
-  // Category breakdown for the interactive Donut Chart
+  // Family breakdown of subcategories (= products) for the interactive Donut Chart
   const categoryStats = useMemo(() => {
     const map = new Map<string, { id: string; label: string; count: number }>();
-    products.forEach((p) => {
-      const id = p.category || "autres";
-      const label = p.categoryLabel || p.category || "Autres";
+    rubriques.forEach((rub) => {
+      const id = rub.familyId || "autres";
+      const label = rub.familyLabel || rub.familyId || "Autres";
+      const subCount = Array.isArray(rub.subcategories) ? rub.subcategories.length : 0;
       const prev = map.get(id);
       if (prev) {
-        prev.count += 1;
+        prev.count += subCount;
       } else {
-        map.set(id, { id, label, count: 1 });
+        map.set(id, { id, label, count: subCount });
       }
     });
     const sorted = Array.from(map.values()).sort((a, b) => b.count - a.count);
     return sorted.slice(0, 6).map((c, idx) => ({
       ...c,
       color: DONUT_COLORS[idx % DONUT_COLORS.length],
-      pct: totalProducts > 0 ? Math.round((c.count / totalProducts) * 100) : 0,
+      pct:
+        totalSubcategories > 0
+          ? Math.round((c.count / totalSubcategories) * 100)
+          : 0,
     }));
-  }, [products, totalProducts]);
+  }, [rubriques, totalSubcategories]);
 
   // Last 7 days bar chart data (Devis vs Contacts)
   const weeklyBars = useMemo(() => {
@@ -205,10 +227,10 @@ export default function DashboardAnalytics({
 
   const gradientCards = [
     {
-      label: "Produits Catalogue",
-      value: loading ? "—" : totalProducts,
-      sub: `${inStock} disponibles immédiatement`,
-      href: "/admin/products",
+      label: "Produits (Sous-catégories)",
+      value: loading ? "—" : totalSubcategories,
+      sub: `${enrichedSubcategories} avec photo ou fiche`,
+      href: "/admin/rubriques",
       gradient: "from-[#4D7C0F] via-[#5A9112] to-[#365314]",
       icon: Package,
       wave: "M0,38 C28,18 52,46 82,24 C112,8 142,36 180,14 L180,55 L0,55 Z",
@@ -232,10 +254,10 @@ export default function DashboardAnalytics({
       wave: "M0,40 C30,20 60,36 95,18 C130,6 155,30 180,16 L180,55 L0,55 Z",
     },
     {
-      label: "Rubriques A–Z",
+      label: "Catégories A–Z",
       value: loading ? "—" : rubriquesCount,
-      sub: "Gammes organisées",
-      href: "/admin/rubriques",
+      sub: `${familiesCount} familles principales`,
+      href: "/admin/customisation",
       gradient: "from-[#EA580C] via-[#F97316] to-[#F59E0B]",
       icon: Layers,
       wave: "M0,30 C32,46 68,16 104,32 C136,44 158,18 180,24 L180,55 L0,55 Z",
@@ -248,9 +270,9 @@ export default function DashboardAnalytics({
       {/* ROW 1 : 4 KPI CARDS WITH ANIMATED CIRCULAR GAUGES            */}
       {/* ============================================================ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Stock */}
+        {/* Card 1: Total Subcategories (= Products) */}
         <Link
-          href="/admin/products"
+          href="/admin/rubriques"
           className="group bg-white rounded-2xl border border-slate-200/80 hover:border-[#4D7C0F]/50 p-5 shadow-2xs hover:shadow-md transition-all flex items-center justify-between gap-3"
         >
           <div className="space-y-1.5 min-w-0">
@@ -258,13 +280,13 @@ export default function DashboardAnalytics({
               <Package className="w-4 h-4" />
             </div>
             <p className="text-2xl font-black text-slate-900 tracking-tight leading-none pt-1">
-              {loading ? "—" : inStock}
+              {loading ? "—" : totalSubcategories}
             </p>
             <p className="text-xs font-semibold text-slate-500 truncate">
-              Produits en stock
+              Produits (Sous-catégories)
             </p>
           </div>
-          <CircularRing percent={inStockPct} color="#4D7C0F" ready={ready} />
+          <CircularRing percent={enrichedPct} color="#4D7C0F" ready={ready} />
         </Link>
 
         {/* Card 2: Handled Requests */}
@@ -322,7 +344,7 @@ export default function DashboardAnalytics({
               </div>
               <div className="flex items-center gap-1.5 text-slate-500">
                 <span className="w-2 h-2 rounded-full bg-[#4D7C0F]" />
-                <span>Sur cmd ({outOfStock})</span>
+                <span>Familles ({familiesCount})</span>
               </div>
             </div>
           </div>
@@ -383,14 +405,14 @@ export default function DashboardAnalytics({
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-black text-slate-900">
-                Répartition du Catalogue
+                Répartition du Catalogue par Famille
               </h3>
               <p className="text-[11px] text-slate-500">
-                Survolez une catégorie pour voir le détail exact
+                Sous-catégories (produits) réparties par famille
               </p>
             </div>
             <Link
-              href="/admin/products"
+              href="/admin/rubriques"
               className="text-[11px] font-bold text-[#4D7C0F] hover:underline"
             >
               Gérer →
@@ -460,13 +482,15 @@ export default function DashboardAnalytics({
                   />
                   {categoryStats.map((cat, idx) => {
                     const fraction =
-                      totalProducts > 0 ? cat.count / totalProducts : 0;
+                      totalSubcategories > 0 ? cat.count / totalSubcategories : 0;
                     const segLen = fraction * donutCirc;
                     const prevCount = categoryStats
                       .slice(0, idx)
                       .reduce((sum, item) => sum + item.count, 0);
                     const dashOffset =
-                      totalProducts > 0 ? -(prevCount / totalProducts) * donutCirc : 0;
+                      totalSubcategories > 0
+                        ? -(prevCount / totalSubcategories) * donutCirc
+                        : 0;
                     const dashArray = `${ready ? Math.max(0, segLen - 3) : 0} ${donutCirc}`;
                     const isActive = hoveredCat === cat.id;
 
@@ -492,12 +516,12 @@ export default function DashboardAnalytics({
                 {/* Center Metric */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
                   <span className="text-2xl font-black text-slate-900 leading-none">
-                    {activeCategory ? activeCategory.count : totalProducts}
+                    {activeCategory ? activeCategory.count : totalSubcategories}
                   </span>
                   <span className="text-[10px] font-bold text-[#4D7C0F] mt-1 line-clamp-1">
                     {activeCategory
                       ? `${activeCategory.pct}%`
-                      : "Total produits"}
+                      : "Sous-catégories"}
                   </span>
                 </div>
               </div>

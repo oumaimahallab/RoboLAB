@@ -74,11 +74,15 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 <span>Aperçu fiche produit (Session Admin active)</span>
               </span>
               <Link
-                href={`/admin/products/${product.id}/edit`}
+                href={
+                  product.rubriqueId
+                    ? `/admin/rubriques?rubrique=${encodeURIComponent(product.rubriqueId)}`
+                    : "/admin/rubriques"
+                }
                 className="px-4 py-1.5 bg-[#4D7C0F] hover:bg-[#3F6212] text-white rounded-full font-semibold text-[11px] flex items-center gap-1.5 transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>Modifier cette fiche</span>
+                <span>Gérer dans le catalogue</span>
               </Link>
             </div>
           )}
