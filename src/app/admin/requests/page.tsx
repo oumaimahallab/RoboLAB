@@ -21,6 +21,7 @@ import {
   Printer,
   Save,
   Loader2,
+  X,
 } from "lucide-react";
 import {
   buildRobolabQuoteHtml,
@@ -628,130 +629,164 @@ export default function AdminRequestsPage() {
         </div>
       </div>
 
-      {/* 2-Column Clean Inbox */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left List (5 cols) */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden divide-y divide-slate-100">
-          {loading ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              Chargement…
-            </div>
-          ) : filteredRequests.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 space-y-1">
-              <p className="font-semibold text-slate-700">
-                Aucune demande dans cette vue.
-              </p>
-              {statusFilter !== "all" && (
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("all")}
-                  className="text-[#4D7C0F] font-bold hover:underline cursor-pointer"
-                >
-                  Voir toutes les demandes →
-                </button>
-              )}
-            </div>
-          ) : (
-            filteredRequests.map((item) => {
-              const isSelected = selectedItem?.id === item.id;
-              const isNew = !item.status || item.status === "Nouveau";
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectRequest(item)}
-                  className={`w-full text-left p-4 transition-colors cursor-pointer space-y-1.5 ${
-                    isSelected ? "bg-[#E7EFE0]/80" : "hover:bg-white"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]">
-                        {item.type === "quote" ? "Devis" : "Contact"}
+      {/* Full-Width Requests List (click any row to open the Quote/Request Modal) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden divide-y divide-slate-100">
+        {loading ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            Chargement…
+          </div>
+        ) : filteredRequests.length === 0 ? (
+          <div className="p-10 text-center text-xs text-slate-500 space-y-1">
+            <p className="font-semibold text-slate-700">
+              Aucune demande dans cette vue.
+            </p>
+            {statusFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                className="text-[#4D7C0F] font-bold hover:underline cursor-pointer"
+              >
+                Voir toutes les demandes →
+              </button>
+            )}
+          </div>
+        ) : (
+          filteredRequests.map((item) => {
+            const isNew = !item.status || item.status === "Nouveau";
+            const itemCount = item.items?.length || 0;
+            const dateLabel = item.createdAt
+              ? new Date(item.createdAt).toLocaleDateString("fr-FR", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })
+              : "";
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectRequest(item)}
+                className="w-full text-left px-5 py-4 hover:bg-[#F8FAFC] transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]">
+                      {item.type === "quote" ? "Devis" : "Contact"}
+                    </span>
+                    {isNew ? (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
+                        Nouveau
                       </span>
-                      {isNew && (
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
-                          Nouveau
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] font-mono text-slate-500">
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                        {item.status}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-mono font-bold text-slate-500">
                       {item.quoteReference || item.id}
                     </span>
+                    {dateLabel && (
+                      <span className="text-[11px] text-slate-400">
+                        • {dateLabel}
+                      </span>
+                    )}
                   </div>
-                  <p className="text-xs font-bold text-slate-900 truncate">
+
+                  <p className="text-sm font-bold text-slate-900 truncate">
                     {item.fullName || "Client"}{" "}
                     {item.company ? `• ${item.company}` : ""}
                   </p>
-                  <p className="text-[11px] text-slate-600 line-clamp-1">
+
+                  <p className="text-xs text-slate-500 line-clamp-1">
+                    {item.city ? `${item.city} • ` : ""}
                     {item.sector || item.notes || "Demande de renseignements"}
                   </p>
-                </button>
-              );
-            })
-          )}
-        </div>
+                </div>
 
-        {/* Right Detail Panel (7 cols) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 sm:p-7">
-          {!selectedItem ? (
-            <div className="py-16 text-center space-y-2">
-              <Inbox className="w-8 h-8 text-slate-400 mx-auto" />
-              <p className="text-sm font-semibold text-slate-700">
-                Sélectionnez une demande à gauche
-              </p>
-              <p className="text-xs text-slate-500">
-                Utilisez les réponses rapides WhatsApp/Email pour traiter chaque
-                demande en 1 clic.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {/* Top Header + Status + 1-click Done */}
-              <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200/80">
-                <div className="space-y-1">
-                  <span className="text-[11px] font-mono font-bold text-[#4D7C0F]">
-                    Ticket {selectedItem.quoteReference || selectedItem.id}
+                <div className="flex items-center gap-3 shrink-0">
+                  {itemCount > 0 && (
+                    <span className="px-2.5 py-1 rounded-full bg-[#F4F6F9] border border-slate-200 text-[11px] font-bold text-slate-700">
+                      {itemCount} équipement{itemCount > 1 ? "s" : ""}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#E7EFE0] text-[#3F6212] text-xs font-bold">
+                    Ouvrir →
                   </span>
-                  <h2 className="text-lg font-black text-slate-900">
-                    {selectedItem.fullName || "Client"}
-                  </h2>
-                  {selectedItem.company && (
-                    <p className="text-xs text-slate-600 flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-[#4D7C0F]" />
-                      <span>{selectedItem.company}</span>
-                    </p>
-                  )}
                 </div>
+              </button>
+            );
+          })
+        )}
+      </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={selectedItem.status || "Nouveau"}
-                    onChange={(e) =>
-                      handleUpdateStatus(selectedItem.id, e.target.value)
-                    }
-                    className="text-xs font-semibold px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 focus:outline-none focus:border-[#4D7C0F]"
-                  >
-                    <option value="Nouveau">Nouveau</option>
-                    <option value="En cours">En cours</option>
-                    <option value="Devis envoyé">Devis envoyé</option>
-                    <option value="Traité">Traité</option>
-                  </select>
-
-                  {selectedItem.status !== "Traité" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleUpdateStatus(selectedItem.id, "Traité")
-                      }
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Traité</span>
-                    </button>
-                  )}
-                </div>
+      {/* QUOTE / REQUEST DETAIL & PRICING MODAL */}
+      {selectedItem && (
+        <div
+          onClick={() => setSelectedItem(null)}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden my-4"
+          >
+            {/* Sticky Modal Header */}
+            <div className="px-6 py-4 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="space-y-0.5 min-w-0">
+                <span className="text-[11px] font-mono font-bold text-[#4D7C0F]">
+                  Ticket {selectedItem.quoteReference || selectedItem.id}
+                </span>
+                <h2 className="text-lg font-black text-slate-900 truncate">
+                  {selectedItem.fullName || "Client"}
+                </h2>
+                {selectedItem.company && (
+                  <p className="text-xs text-slate-600 flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-[#4D7C0F]" />
+                    <span>{selectedItem.company}</span>
+                  </p>
+                )}
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedItem.status || "Nouveau"}
+                  onChange={(e) =>
+                    handleUpdateStatus(selectedItem.id, e.target.value)
+                  }
+                  className="text-xs font-semibold px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 focus:outline-none focus:border-[#4D7C0F]"
+                >
+                  <option value="Nouveau">Nouveau</option>
+                  <option value="En cours">En cours</option>
+                  <option value="Devis envoyé">Devis envoyé</option>
+                  <option value="Traité">Traité</option>
+                </select>
+
+                {selectedItem.status !== "Traité" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateStatus(selectedItem.id, "Traité")
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Traité</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedItem(null)}
+                  className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                  aria-label="Fermer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-6">
 
               {/* Client Contact Info (Clickable Phone & Email) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -1125,13 +1160,13 @@ export default function AdminRequestsPage() {
                 </button>
               </div>
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Clean Light Delete Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
           <div className="bg-[#F8FAFC] border border-slate-300/80 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-xl">
             <div className="flex items-start gap-3.5">
               <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-red-600 shrink-0">
