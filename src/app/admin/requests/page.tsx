@@ -19,10 +19,14 @@ import {
   Zap,
   CheckCircle2,
   Printer,
+  Save,
+  Loader2,
 } from "lucide-react";
 import {
   buildRobolabQuoteHtml,
   normalizeQuoteItems,
+  parseNumericPrice,
+  formatMad,
 } from "@/lib/quoteTemplate";
 
 const QUICK_REPLIES = [
@@ -46,6 +50,25 @@ const QUICK_REPLIES = [
   },
 ];
 
+interface AdminQuoteLineItem {
+  name?: string;
+  reference?: string;
+  quantity?: number;
+  unitPriceHt?: number | string | null;
+  price?: number | string;
+  available?: boolean;
+  delay?: string;
+  emb?: string;
+  selectedVariant?: string;
+  product?: {
+    name?: string;
+    reference?: string;
+    brand?: string;
+    price?: string | number;
+    inStock?: boolean;
+  };
+}
+
 interface AdminRequestItem {
   id: string;
   type?: string;
@@ -66,14 +89,16 @@ interface AdminRequestItem {
   createdAt?: string;
   attachmentUrl?: string;
   attachmentName?: string;
-  items?: Array<{
-    name?: string;
-    reference?: string;
-    quantity?: number;
-    product?: { name?: string; reference?: string };
-  }>;
+  items?: AdminQuoteLineItem[];
   totalItems?: number;
 }
+
+const AVAILABILITY_OPTIONS = [
+  { value: "DISPO", label: "Disponible (DISPO)", available: true },
+  { value: "Non dispo", label: "Non disponible", available: false },
+  { value: "Sur cmd (7-15j)", label: "Sur commande (7–15j)", available: true },
+  { value: "Sur cmd (2-4 sem.)", label: "Sur commande (2–4 sem.)", available: true },
+];
 
 export default function AdminRequestsPage() {
   const [quotes, setQuotes] = useState<AdminRequestItem[]>([]);
@@ -87,9 +112,138 @@ export default function AdminRequestsPage() {
     "pending" | "in_progress" | "done" | "all"
   >("all");
   const [selectedItem, setSelectedItem] = useState<AdminRequestItem | null>(null);
+  const [draftItems, setDraftItems] = useState<AdminQuoteLineItem[]>([]);
+  const [draftClientIce, setDraftClientIce] = useState("");
+  const [draftPaymentMethod, setDraftPaymentMethod] = useState("Virement");
+  const [savingQuote, setSavingQuote] = useState(false);
+  const [hasUnsavedQuoteChanges, setHasUnsavedQuoteChanges] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminRequestItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState("");
+
+  const selectRequest = (item: AdminRequestItem) => {
+    setSelectedItem(item);
+    const clonedItems: AdminQuoteLineItem[] = (item.items || []).map((it) => {
+      const parsedPrice = parseNumericPrice(
+        it.unitPriceHt ?? it.product?.price ?? it.price
+      );
+      const isAvail =
+        it.available !== undefined
+          ? it.available
+          : !(it.delay || "").toLowerCase().includes("non dispo");
+      const delayVal = it.delay || (isAvail ? "DISPO" : "Non dispo");
+      return {
+        ...it,
+        quantity: Math.max(1, Number(it.quantity) || 1),
+        unitPriceHt: parsedPrice !== null ? String(parsedPrice) : "",
+        available: isAvail,
+        delay: delayVal,
+      };
+    });
+    setDraftItems(clonedItems);
+    setDraftClientIce(item.clientIce || "");
+    setDraftPaymentMethod(item.paymentMethod || "Virement");
+    setHasUnsavedQuoteChanges(false);
+  };
+
+  const updateDraftItem = (
+    index: number,
+    patch: Partial<AdminQuoteLineItem>
+  ) => {
+    setDraftItems((prev) =>
+      prev.map((it, idx) => (idx === index ? { ...it, ...patch } : it))
+    );
+    setHasUnsavedQuoteChanges(true);
+  };
+
+  const buildCleanedItemsPayload = (): AdminQuoteLineItem[] => {
+    return draftItems.map((it) => {
+      const isAvail =
+        it.available !== undefined
+          ? it.available
+          : !(it.delay || "").toLowerCase().includes("non dispo");
+      const parsed = parseNumericPrice(it.unitPriceHt);
+      return {
+        ...it,
+        quantity: Math.max(1, Number(it.quantity) || 1),
+        unitPriceHt: isAvail ? parsed : null,
+        available: isAvail,
+        delay: it.delay || (isAvail ? "DISPO" : "Non dispo"),
+      };
+    });
+  };
+
+  const saveQuotePricing = async (
+    target: AdminRequestItem
+  ): Promise<AdminRequestItem | null> => {
+    setSavingQuote(true);
+    try {
+      const cleanedItems = buildCleanedItemsPayload();
+      const res = await fetch("/api/admin/requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: target.id,
+          items: cleanedItems,
+          clientIce: draftClientIce.trim(),
+          paymentMethod: draftPaymentMethod.trim() || "Virement",
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const merged: AdminRequestItem = {
+          ...target,
+          items: cleanedItems,
+          clientIce: draftClientIce.trim(),
+          paymentMethod: draftPaymentMethod.trim() || "Virement",
+        };
+        setQuotes((prev) =>
+          prev.map((q) =>
+            q.id === target.id || q.quoteReference === target.id
+              ? {
+                  ...q,
+                  items: cleanedItems,
+                  clientIce: merged.clientIce,
+                  paymentMethod: merged.paymentMethod,
+                }
+              : q
+          )
+        );
+        setSelectedItem(merged);
+        setHasUnsavedQuoteChanges(false);
+        flashToast("Prix et disponibilités enregistrés pour ce devis !");
+        return merged;
+      }
+      alert(data.error || "Impossible d'enregistrer le chiffrage.");
+      return null;
+    } catch {
+      alert("Erreur réseau lors de l'enregistrement du chiffrage.");
+      return null;
+    } finally {
+      setSavingQuote(false);
+    }
+  };
+
+  // Live totals for the currently selected quote
+  const quoteTotals = draftItems.reduce(
+    (acc, it) => {
+      const isAvail =
+        it.available !== undefined
+          ? it.available
+          : !(it.delay || "").toLowerCase().includes("non dispo");
+      if (!isAvail) return acc;
+      const unit = parseNumericPrice(it.unitPriceHt);
+      if (unit !== null) {
+        const qty = Math.max(1, Number(it.quantity) || 1);
+        acc.totalHt += unit * qty;
+        acc.pricedCount += 1;
+      }
+      return acc;
+    },
+    { totalHt: 0, pricedCount: 0 }
+  );
+  const quoteTva = quoteTotals.totalHt * 0.2;
+  const quoteTtc = quoteTotals.totalHt + quoteTva;
 
   const flashToast = (msg: string) => {
     setToast(msg);
@@ -263,19 +417,28 @@ export default function AdminRequestsPage() {
       : `https://wa.me/212679706224?text=${encodeURIComponent(msg)}`;
   };
 
-  const handleOpenOfficialQuote = (item: AdminRequestItem) => {
+  const handleOpenOfficialQuote = (
+    item: AdminRequestItem,
+    overrideItems?: AdminQuoteLineItem[],
+    overrideIce?: string,
+    overridePayment?: string
+  ) => {
+    const itemsToPrint = overrideItems ?? item.items ?? [];
     const html = buildRobolabQuoteHtml(
       {
         quoteReference: item.quoteReference || item.id || "RB-DEV",
-        clientIce: item.clientIce || "",
+        clientIce: overrideIce !== undefined ? overrideIce : item.clientIce || "",
         attentionTo: item.fullName || "Service achat",
         company: item.company || "",
         phone: item.phone || "",
         email: item.email || "",
         city: item.city || "",
-        paymentMethod: item.paymentMethod || "Virement",
+        paymentMethod:
+          overridePayment !== undefined
+            ? overridePayment
+            : item.paymentMethod || "Virement",
         date: item.createdAt || new Date(),
-        items: normalizeQuoteItems(item.items || []),
+        items: normalizeQuoteItems(itemsToPrint),
         notes: item.notes || "",
       },
       { logoSrc: "/images/robolab-logo-clean.png", forPrint: true }
@@ -290,8 +453,24 @@ export default function AdminRequestsPage() {
       <button onclick="window.print()" style="background:#4D7C0F;color:#fff;border:none;padding:9px 18px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;">Imprimer / Enregistrer en PDF</button>
     </div>`;
     win.document.open();
-    win.document.write(html.replace("<body", "<body").replace("<!-- TOP GREEN", toolbar + "<!-- TOP GREEN"));
+    win.document.write(html.replace("<!-- TOP GREEN", toolbar + "<!-- TOP GREEN"));
     win.document.close();
+  };
+
+  const handleSaveAndPrintQuote = async (item: AdminRequestItem) => {
+    if (draftItems.length > 0 || hasUnsavedQuoteChanges) {
+      const saved = await saveQuotePricing(item);
+      if (saved) {
+        handleOpenOfficialQuote(
+          saved,
+          saved.items,
+          saved.clientIce,
+          saved.paymentMethod
+        );
+      }
+      return;
+    }
+    handleOpenOfficialQuote(item, draftItems, draftClientIce, draftPaymentMethod);
   };
 
   const handleExportCsv = () => {
@@ -480,7 +659,7 @@ export default function AdminRequestsPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedItem(item)}
+                  onClick={() => selectRequest(item)}
                   className={`w-full text-left p-4 transition-colors cursor-pointer space-y-1.5 ${
                     isSelected ? "bg-[#E7EFE0]/80" : "hover:bg-white"
                   }`}
@@ -676,31 +855,220 @@ export default function AdminRequestsPage() {
                 </div>
               )}
 
-              {/* Requested Items (if Quote) */}
-              {selectedItem.items && selectedItem.items.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Équipements demandés ({selectedItem.items.length})
-                  </h4>
-                  <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100">
-                    {selectedItem.items.map((prod, i: number) => (
-                      <div
-                        key={i}
-                        className="px-4 py-3 flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <p className="font-semibold text-slate-900">
-                            {prod.name || prod.product?.name || "Équipement"}
-                          </p>
-                          <p className="text-[11px] font-mono text-slate-500">
-                            {prod.reference || prod.product?.reference || "—"}
-                          </p>
+              {/* Requested Items (Editable Pricing & Availability per Quote) */}
+              {draftItems.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Chiffrage du devis — Équipements demandés ({draftItems.length})
+                    </h4>
+                    {hasUnsavedQuoteChanges && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold">
+                        Modifications non enregistrées
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                    {draftItems.map((prod, i: number) => {
+                      const isAvail =
+                        prod.available !== undefined
+                          ? prod.available
+                          : !(prod.delay || "").toLowerCase().includes("non dispo");
+                      const unitVal = parseNumericPrice(prod.unitPriceHt);
+                      const qtyVal = Math.max(1, Number(prod.quantity) || 1);
+                      const lineTotal =
+                        isAvail && unitVal !== null ? unitVal * qtyVal : null;
+
+                      return (
+                        <div
+                          key={i}
+                          className={`p-4 space-y-3 transition-colors ${
+                            isAvail ? "bg-white" : "bg-red-50/40"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900">
+                                {prod.name || prod.product?.name || "Équipement"}
+                              </p>
+                              <p className="text-[11px] font-mono text-slate-500">
+                                {prod.reference || prod.product?.reference || "—"}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
+                                !isAvail
+                                  ? "bg-red-100 text-red-700"
+                                  : (prod.delay || "DISPO") === "DISPO"
+                                  ? "bg-[#E7EFE0] text-[#3F6212]"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {prod.delay || (isAvail ? "DISPO" : "Non dispo")}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                            {/* Quantité */}
+                            <div className="sm:col-span-2">
+                              <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                Qté
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                value={prod.quantity ?? 1}
+                                onChange={(e) =>
+                                  updateDraftItem(i, {
+                                    quantity: Math.max(
+                                      1,
+                                      Number.parseInt(e.target.value, 10) || 1
+                                    ),
+                                  })
+                                }
+                                className="w-full px-2.5 py-2 text-xs font-bold bg-[#F8FAFC] focus:bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-[#4D7C0F]"
+                              />
+                            </div>
+
+                            {/* Disponibilité / Délai */}
+                            <div className="sm:col-span-4">
+                              <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                Disponibilité / Délai
+                              </label>
+                              <select
+                                value={prod.delay || (isAvail ? "DISPO" : "Non dispo")}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const matched = AVAILABILITY_OPTIONS.find(
+                                    (o) => o.value === val
+                                  );
+                                  const nextAvail = matched ? matched.available : true;
+                                  updateDraftItem(i, {
+                                    delay: val,
+                                    available: nextAvail,
+                                  });
+                                }}
+                                className="w-full px-2.5 py-2 text-xs font-semibold bg-[#F8FAFC] focus:bg-white border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:border-[#4D7C0F]"
+                              >
+                                {AVAILABILITY_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {/* Prix U HT */}
+                            <div className="sm:col-span-3">
+                              <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                Prix U HT (DH)
+                              </label>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                disabled={!isAvail}
+                                value={isAvail ? String(prod.unitPriceHt ?? "") : ""}
+                                onChange={(e) =>
+                                  updateDraftItem(i, {
+                                    unitPriceHt: e.target.value,
+                                  })
+                                }
+                                placeholder={isAvail ? "Ex: 4500" : "Non dispo"}
+                                className="w-full px-2.5 py-2 text-xs font-mono font-bold bg-[#F8FAFC] focus:bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#4D7C0F] disabled:opacity-50 disabled:bg-slate-100"
+                              />
+                            </div>
+
+                            {/* Total Ligne HT */}
+                            <div className="sm:col-span-3 text-right">
+                              <span className="block text-[10px] font-bold text-slate-400 mb-1">
+                                Total HT
+                              </span>
+                              <div className="px-2.5 py-2 rounded-xl bg-[#F4F6F9] border border-slate-200 text-xs font-mono font-black text-slate-900">
+                                {lineTotal !== null ? `${formatMad(lineTotal)} DH` : "—"}
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                        <span className="px-2.5 py-1 rounded-full bg-[#E7EFE0] text-[#3F6212] font-bold text-[11px]">
-                          Qté : {prod.quantity || 1}
-                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {/* ICE Client & Mode de règlement */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        ICE Client (optionnel)
+                      </label>
+                      <input
+                        type="text"
+                        value={draftClientIce}
+                        onChange={(e) => {
+                          setDraftClientIce(e.target.value);
+                          setHasUnsavedQuoteChanges(true);
+                        }}
+                        placeholder="Ex: 001234567000089"
+                        className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#4D7C0F]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Mode de règlement
+                      </label>
+                      <select
+                        value={draftPaymentMethod}
+                        onChange={(e) => {
+                          setDraftPaymentMethod(e.target.value);
+                          setHasUnsavedQuoteChanges(true);
+                        }}
+                        className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#4D7C0F]"
+                      >
+                        <option value="Virement">Virement</option>
+                        <option value="Chèque">Chèque</option>
+                        <option value="Espèces">Espèces</option>
+                        <option value="Effet (LCN)">Effet (LCN)</option>
+                        <option value="50% commande / 50% livraison">
+                          50% commande / 50% livraison
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Live Totals Bar */}
+                  <div className="p-4 rounded-2xl bg-[#F2F7EC] border border-[#C8DAB8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5 text-xs">
+                      <div className="flex items-center gap-3 text-slate-600">
+                        <span>Total HT :</span>
+                        <strong className="font-mono text-slate-900">
+                          {formatMad(quoteTotals.totalHt)} DH
+                        </strong>
+                        <span>•</span>
+                        <span>TVA 20% :</span>
+                        <strong className="font-mono text-slate-900">
+                          {formatMad(quoteTva)} DH
+                        </strong>
                       </div>
-                    ))}
+                      <div className="text-sm font-black text-[#3F6212]">
+                        Total TTC :{" "}
+                        <span className="font-mono">{formatMad(quoteTtc)} DH</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={savingQuote}
+                      onClick={() => saveQuotePricing(selectedItem)}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#4D7C0F] hover:bg-[#3F6212] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                    >
+                      {savingQuote ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {savingQuote ? "Enregistrement..." : "Enregistrer les prix"}
+                      </span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -708,6 +1076,20 @@ export default function AdminRequestsPage() {
               {/* Bottom Actions */}
               <div className="pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingQuote}
+                    onClick={() => handleSaveAndPrintQuote(selectedItem)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0B1220] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {savingQuote ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A3E635]" />
+                    ) : (
+                      <Printer className="w-3.5 h-3.5 text-[#A3E635]" />
+                    )}
+                    <span>Enregistrer &amp; Imprimer (PDF)</span>
+                  </button>
+
                   <a
                     href={getWhatsAppUrl(selectedItem)}
                     target="_blank"
@@ -717,15 +1099,6 @@ export default function AdminRequestsPage() {
                     <MessageCircle className="w-4 h-4" />
                     <span>Ouvrir WhatsApp</span>
                   </a>
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenOfficialQuote(selectedItem)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0B1220] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-[#A3E635]" />
-                    <span>Devis Officiel (PDF)</span>
-                  </button>
 
                   {selectedItem.email && (
                     <a

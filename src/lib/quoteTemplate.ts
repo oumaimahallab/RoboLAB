@@ -4,6 +4,7 @@ export interface QuoteTemplateItem {
   emb?: string;
   quantity: number;
   unitPriceHt?: number | null;
+  available?: boolean;
   delay?: string;
 }
 
@@ -73,6 +74,7 @@ interface RawQuoteItemLike {
   quantity?: number | string;
   unitPriceHt?: number | string | null;
   price?: string | number;
+  available?: boolean;
   delay?: string;
 }
 
@@ -85,6 +87,7 @@ export function normalizeQuoteItems(rawItems: unknown[]): QuoteTemplateItem[] {
         emb: "U",
         quantity: 1,
         unitPriceHt: null,
+        available: true,
         delay: "DISPO",
       },
     ];
@@ -96,15 +99,21 @@ export function normalizeQuoteItems(rawItems: unknown[]): QuoteTemplateItem[] {
     const baseName = prod?.name || it.name || "Équipement de laboratoire";
     const brand = it.product?.brand ? ` (${it.product.brand})` : "";
     const variant = it.selectedVariant ? ` — ${it.selectedVariant}` : "";
-    const inStock = it.product?.inStock !== false;
+    const inStock =
+      it.available !== undefined ? it.available : it.product?.inStock !== false;
+    const rawUnit =
+      it.unitPriceHt !== undefined
+        ? it.unitPriceHt
+        : prod?.price ?? it.price;
 
     return {
       code: prod?.reference || it.reference || "—",
       designation: `${baseName}${brand}${variant}`,
       emb: it.emb || "U",
       quantity: Math.max(1, Number(it.quantity) || 1),
-      unitPriceHt: parseNumericPrice(it.unitPriceHt ?? prod?.price ?? it.price),
-      delay: it.delay || (inStock ? "DISPO" : "Sur cmd"),
+      unitPriceHt: parseNumericPrice(rawUnit),
+      available: inStock,
+      delay: it.delay || (inStock ? "DISPO" : "Non dispo"),
     };
   });
 }
@@ -130,12 +139,19 @@ export function buildRobolabQuoteHtml(
   const rowsHtml = input.items
     .map((item, idx) => {
       const qty = Math.max(1, Number(item.quantity) || 1);
+      const isUnavailable = item.available === false || (item.delay || "").toLowerCase().includes("non dispo");
       const unit = item.unitPriceHt ?? null;
-      const lineTotal = unit !== null ? unit * qty : null;
+      const lineTotal = !isUnavailable && unit !== null ? unit * qty : null;
       if (lineTotal !== null) {
         totalHt += lineTotal;
         hasAnyPrice = true;
       }
+      const delayLabel = item.delay || (isUnavailable ? "Non dispo" : "DISPO");
+      const delayColor = isUnavailable
+        ? "#DC2626"
+        : delayLabel.toUpperCase() === "DISPO"
+        ? "#3F6212"
+        : "#B45309";
 
       return `
         <tr>
@@ -144,9 +160,9 @@ export function buildRobolabQuoteHtml(
           <td align="left" style="border:1px solid #111827;padding:8px 10px;font-size:12px;color:#111827;line-height:1.4;">${escapeHtml(item.designation)}</td>
           <td align="center" style="border:1px solid #111827;padding:8px 6px;font-size:11px;color:#111827;">${escapeHtml(item.emb || "U")}</td>
           <td align="center" style="border:1px solid #111827;padding:8px 6px;font-weight:700;font-size:12px;color:#111827;">${qty}</td>
-          <td align="right" style="border:1px solid #111827;padding:8px 8px;font-size:12px;color:#111827;white-space:nowrap;">${unit !== null ? formatMad(unit) : "—"}</td>
-          <td align="right" style="border:1px solid #111827;padding:8px 8px;font-weight:700;font-size:12px;color:#111827;white-space:nowrap;">${lineTotal !== null ? formatMad(lineTotal) : "0,00"}</td>
-          <td align="center" style="border:1px solid #111827;padding:8px 6px;font-weight:700;font-size:11px;color:#111827;">${escapeHtml(item.delay || "DISPO")}</td>
+          <td align="right" style="border:1px solid #111827;padding:8px 8px;font-size:12px;color:#111827;white-space:nowrap;">${!isUnavailable && unit !== null ? formatMad(unit) : "—"}</td>
+          <td align="right" style="border:1px solid #111827;padding:8px 8px;font-weight:700;font-size:12px;color:#111827;white-space:nowrap;">${lineTotal !== null ? formatMad(lineTotal) : "—"}</td>
+          <td align="center" style="border:1px solid #111827;padding:8px 6px;font-weight:700;font-size:11px;color:${delayColor};">${escapeHtml(delayLabel)}</td>
         </tr>`;
     })
     .join("");

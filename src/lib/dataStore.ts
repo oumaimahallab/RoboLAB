@@ -554,6 +554,18 @@ export async function updateStoredQuoteStatus(
   id: string,
   status: string
 ): Promise<StoredQuote | null> {
+  return updateStoredQuote(id, { status });
+}
+
+export async function updateStoredQuote(
+  id: string,
+  patch: {
+    status?: string;
+    items?: unknown[];
+    clientIce?: string;
+    paymentMethod?: string;
+  }
+): Promise<StoredQuote | null> {
   if (isNeonConfigured()) {
     await ensureNeonSchema();
     const sql = getNeonSql();
@@ -562,10 +574,19 @@ export async function updateStoredQuoteStatus(
     `;
     if (rows.length === 0) return null;
     const current = rows[0].data as StoredQuote;
-    const updated: StoredQuote = { ...current, status };
+    const nextStatus = patch.status !== undefined ? patch.status : current.status;
+    const updated: StoredQuote = {
+      ...current,
+      status: nextStatus,
+      ...(patch.items !== undefined ? { items: patch.items } : {}),
+      ...(patch.clientIce !== undefined ? { clientIce: patch.clientIce } : {}),
+      ...(patch.paymentMethod !== undefined
+        ? { paymentMethod: patch.paymentMethod }
+        : {}),
+    };
     await sql`
       UPDATE quotes
-      SET status = ${status}, data = ${JSON.stringify(updated)}::jsonb
+      SET status = ${nextStatus}, data = ${JSON.stringify(updated)}::jsonb
       WHERE id = ${rows[0].id as string}
     `;
     return updated;
@@ -574,7 +595,16 @@ export async function updateStoredQuoteStatus(
   const quotes = readLocalJson<StoredQuote[]>(QUOTES_FILE, []);
   const idx = quotes.findIndex((q) => q.id === id || q.quoteReference === id);
   if (idx === -1) return null;
-  quotes[idx].status = status;
+  const current = quotes[idx];
+  quotes[idx] = {
+    ...current,
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.items !== undefined ? { items: patch.items } : {}),
+    ...(patch.clientIce !== undefined ? { clientIce: patch.clientIce } : {}),
+    ...(patch.paymentMethod !== undefined
+      ? { paymentMethod: patch.paymentMethod }
+      : {}),
+  };
   writeJsonAtomic(QUOTES_FILE, quotes);
   return quotes[idx];
 }

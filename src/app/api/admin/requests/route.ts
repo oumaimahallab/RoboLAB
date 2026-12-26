@@ -3,7 +3,7 @@ import { isAuthenticatedAdmin } from "@/lib/authServer";
 import {
   getStoredQuotes,
   getStoredContacts,
-  updateStoredQuoteStatus,
+  updateStoredQuote,
   deleteStoredRequest,
 } from "@/lib/dataStore";
 
@@ -46,16 +46,31 @@ export async function PATCH(req: Request) {
 
     const body = await req.json();
     const id = typeof body?.id === "string" ? body.id.trim() : "";
-    const status = typeof body?.status === "string" ? body.status.trim() : "";
+    const status =
+      typeof body?.status === "string" && body.status.trim()
+        ? body.status.trim()
+        : undefined;
+    const items = Array.isArray(body?.items) ? body.items : undefined;
+    const clientIce =
+      typeof body?.clientIce === "string" ? body.clientIce.trim() : undefined;
+    const paymentMethod =
+      typeof body?.paymentMethod === "string"
+        ? body.paymentMethod.trim()
+        : undefined;
 
-    if (!id || !status) {
+    if (!id || (!status && !items && clientIce === undefined && paymentMethod === undefined)) {
       return NextResponse.json(
-        { success: false, error: "ID et status requis" },
+        { success: false, error: "ID et au moins un champ à mettre à jour requis" },
         { status: 400 }
       );
     }
 
-    const updated = await updateStoredQuoteStatus(id, status);
+    const updated = await updateStoredQuote(id, {
+      status,
+      items,
+      clientIce,
+      paymentMethod,
+    });
     if (updated) {
       return NextResponse.json({ success: true, item: updated });
     }
