@@ -18,9 +18,6 @@ import {
   CheckCircle,
   ArrowRight,
   Printer,
-  Paperclip,
-  Loader2,
-  FileSpreadsheet
 } from "lucide-react";
 import { useQuote } from "@/context/QuoteContext";
 import { siteConfig } from "@/config/site";
@@ -51,31 +48,6 @@ export default function QuoteDrawer() {
     notes: "",
   });
   const [quoteReference, setQuoteReference] = useState("");
-  const [attachmentUrl, setAttachmentUrl] = useState("");
-  const [attachmentName, setAttachmentName] = useState("");
-  const [uploadingFile, setUploadingFile] = useState(false);
-
-  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingFile(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/devis/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.success && data.url) {
-        setAttachmentUrl(data.url);
-        setAttachmentName(data.fileName || file.name);
-      } else {
-        alert(data.error || "Impossible de joindre ce fichier.");
-      }
-    } catch {
-      alert("Erreur réseau lors de l'envoi du fichier.");
-    } finally {
-      setUploadingFile(false);
-    }
-  };
 
   const handlePrintPdfSummary = () => {
     const win = window.open("", "_blank", "width=900,height=1050");
@@ -318,8 +290,6 @@ export default function QuoteDrawer() {
           notes: formData.notes,
           items: items,
           quoteReference: ref,
-          attachmentUrl,
-          attachmentName,
         }),
       });
     } catch (err) {
@@ -331,8 +301,6 @@ export default function QuoteDrawer() {
 
   const handleReset = () => {
     clearQuote();
-    setAttachmentUrl("");
-    setAttachmentName("");
     setStep("cart");
     closeDrawer();
   };
@@ -380,14 +348,6 @@ export default function QuoteDrawer() {
                         className="px-5 py-2.5 bg-[#4D7C0F] text-white text-xs font-bold rounded-full shadow-xs hover:bg-[#3F6212] transition-colors cursor-pointer"
                       >
                         Explorer le catalogue
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStep("form")}
-                        className="px-5 py-2.5 bg-[#E7EFE0] hover:bg-[#d8e8c8] text-[#3F6212] text-xs font-bold rounded-full transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Paperclip className="w-3.5 h-3.5" />
-                        <span>Déposer un cahier des charges (PDF/Excel)</span>
                       </button>
                     </div>
                   </div>
@@ -524,10 +484,11 @@ export default function QuoteDrawer() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    ICE Client (optionnel)
+                    ICE Client *
                   </label>
                   <input
                     type="text"
+                    required
                     value={formData.clientIce}
                     onChange={(e) => setFormData({ ...formData, clientIce: e.target.value })}
                     placeholder="Ex: 001234567000089"
@@ -609,51 +570,6 @@ export default function QuoteDrawer() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Joindre votre liste d&apos;achats / Cahier des charges (optionnel)
-                  </label>
-                  {attachmentName ? (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#E7EFE0] border border-[#C8DAB8] text-xs text-[#3F6212]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                        <span className="font-semibold truncate">{attachmentName}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAttachmentUrl("");
-                          setAttachmentName("");
-                        }}
-                        className="text-slate-500 hover:text-red-600 p-0.5 cursor-pointer"
-                        title="Retirer le fichier"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <label className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 hover:border-[#4D7C0F] bg-[#F8FAFC] hover:bg-[#E7EFE0]/40 text-xs font-semibold text-slate-600 hover:text-[#3F6212] transition-colors cursor-pointer">
-                      {uploadingFile ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-[#4D7C0F]" />
-                      ) : (
-                        <Paperclip className="w-4 h-4 text-[#4D7C0F]" />
-                      )}
-                      <span>
-                        {uploadingFile
-                          ? "Envoi du fichier..."
-                          : "Importer PDF, Excel, Word ou Image (max 10 Mo)"}
-                      </span>
-                      <input
-                        type="file"
-                        accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.png,.jpg,.jpeg"
-                        onChange={handleAttachmentUpload}
-                        className="hidden"
-                        disabled={uploadingFile}
-                      />
-                    </label>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Précisions ou besoins particuliers
                   </label>
                   <textarea
@@ -675,8 +591,7 @@ export default function QuoteDrawer() {
                   </button>
                   <button
                     type="submit"
-                    disabled={uploadingFile}
-                    className="flex-1 py-2.5 text-xs font-bold text-white bg-[#4D7C0F] hover:bg-[#3F6212] rounded-full shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    className="flex-1 py-2.5 text-xs font-bold text-white bg-[#4D7C0F] hover:bg-[#3F6212] rounded-full shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Envoyer la Demande</span>

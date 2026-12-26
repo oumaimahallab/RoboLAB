@@ -305,10 +305,11 @@ export default function DevisPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Numéro ICE (Optionnel)
+                        ICE Client *
                       </label>
                       <input
                         type="text"
+                        required
                         value={formData.ice}
                         onChange={(e) => setFormData({ ...formData, ice: e.target.value })}
                         placeholder="001234567000089"

@@ -37,7 +37,7 @@ const QuoteItemSchema = z.object({
 const DevisBodySchema = z.object({
   fullName: z.string().trim().min(2, "Nom complet requis").max(160),
   company: z.string().trim().max(200).optional().default(""),
-  clientIce: z.string().trim().max(60).optional().default(""),
+  clientIce: z.string().trim().min(3, "ICE Client requis").max(60),
   paymentMethod: z.string().trim().max(80).optional().default("Virement"),
   phone: z.string().trim().min(6, "Téléphone requis").max(40),
   email: z
