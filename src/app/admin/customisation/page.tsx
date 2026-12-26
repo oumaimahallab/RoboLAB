@@ -54,7 +54,7 @@ export default function AdminCustomisationPage() {
   const [editingRubId, setEditingRubId] = useState<string | null>(null);
   const [formName, setFormName] = useState("");
   const [formFamilyId, setFormFamilyId] = useState("");
-  const [formImage, setFormImage] = useState("/images/hero-lab-modern.jpg");
+  const [formImage, setFormImage] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [uploading, setUploading] = useState(false);
   const [savingRub, setSavingRub] = useState(false);
@@ -217,7 +217,7 @@ export default function AdminCustomisationPage() {
     setEditingRubId(null);
     setFormName("");
     setFormFamilyId(categoriesList[0]?.id || "equipements");
-    setFormImage("/images/hero-lab-modern.jpg");
+    setFormImage("");
     setFormDescription("");
     setIsCatModalOpen(true);
   };
@@ -226,7 +226,7 @@ export default function AdminCustomisationPage() {
     setEditingRubId(rub.id);
     setFormName(rub.name);
     setFormFamilyId(rub.familyId || categoriesList[0]?.id || "equipements");
-    setFormImage(rub.image);
+    setFormImage(rub.image || "");
     setFormDescription(rub.description || "");
     setIsCatModalOpen(true);
   };
@@ -271,16 +271,16 @@ export default function AdminCustomisationPage() {
         name: formName.trim(),
         familyId: formFamilyId,
         familyLabel: familyObj?.name || "Équipements",
-        image: formImage.trim() || "/images/hero-lab-modern.jpg",
+        image: formImage.trim(),
         description: formDescription.trim(),
-        // Preserve existing subcategories when editing; initialize cleanly when creating
+        // Preserve existing subcategories when editing; start empty when creating
         ...(existing
           ? {
               subcategories: existing.subcategories,
               subcategoryDetails: existing.subcategoryDetails,
             }
           : {
-              subcategories: [formName.trim()],
+              subcategories: [],
             }),
       };
 
@@ -703,13 +703,20 @@ export default function AdminCustomisationPage() {
                   className="group bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:border-[#4D7C0F]/60 hover:shadow-md transition-all overflow-hidden flex flex-col"
                 >
                   <div className="relative aspect-[16/10] bg-[#E4E9F0] overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={rub.image}
-                      alt={rub.name}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
+                    {rub.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={rub.image}
+                        alt={rub.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
+                        <ImageIcon className="w-6 h-6 opacity-50" />
+                        <span className="text-[10px] font-semibold">Aucune photo</span>
+                      </div>
+                    )}
                     <span className="absolute top-2.5 left-2.5 w-7 h-7 rounded-full bg-[#4D7C0F] text-white text-xs font-black flex items-center justify-center shadow-xs">
                       {rub.letter}
                     </span>

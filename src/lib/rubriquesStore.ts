@@ -148,10 +148,11 @@ export async function upsertRubrique(
         letter,
         familyId,
         familyLabel,
-        image: input.image?.trim() || list[idx].image,
+        image: input.image !== undefined ? input.image.trim() : list[idx].image,
         description:
           input.description !== undefined ? input.description.trim() : list[idx].description,
-        subcategories: subcategories.length > 0 ? subcategories : list[idx].subcategories,
+        subcategories:
+          input.subcategories !== undefined ? subcategories : list[idx].subcategories,
         subcategoryDetails:
           input.subcategoryDetails !== undefined ? cleanDetails : list[idx].subcategoryDetails,
       };
@@ -182,9 +183,9 @@ export async function upsertRubrique(
     name,
     familyId,
     familyLabel,
-    image: input.image?.trim() || "/images/hero-lab-modern.jpg",
+    image: (input.image || "").trim(),
     description: (input.description || "").trim(),
-    subcategories: subcategories.length > 0 ? subcategories : [name],
+    subcategories,
     ...(Object.keys(cleanDetails).length > 0 ? { subcategoryDetails: cleanDetails } : {}),
   };
 

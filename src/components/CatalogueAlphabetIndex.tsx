@@ -25,7 +25,6 @@ import {
 } from "@/data/catalogueRubriques";
 import { siteConfig } from "@/config/site";
 import { useQuote } from "@/context/QuoteContext";
-import ProductCard from "@/components/ProductCard";
 import { buildQuoteProductFromRubrique } from "@/components/CatalogueSmartSearch";
 
 export interface IndexEntry {
@@ -461,47 +460,6 @@ export default function CatalogueAlphabetIndex({
             </div>
           </div>
         )}
-
-        {/* LINKED PRODUCTS IN THIS RUBRIQUE (shown only after clicking "Voir plus") */}
-        {showSubcategories && (() => {
-          const rubNameLower = activeRubrique.name.toLowerCase();
-          const rubWord =
-            rubNameLower.split(/[\s,/()-]+/).find((w) => w.length >= 4) ||
-            rubNameLower;
-          const rubriqueProducts = products.filter((p) => {
-            if (p.rubriqueId && p.rubriqueId === activeRubrique.id) return true;
-            const hay = `${p.name} ${p.subcategory || ""}`.toLowerCase();
-            return rubWord.length >= 4 && hay.includes(rubWord);
-          });
-
-          if (rubriqueProducts.length === 0) return null;
-
-          return (
-            <div className="pt-6 border-t border-slate-200/80 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide flex items-center gap-2">
-                  <Package className="w-4 h-4 text-[#4D7C0F]" />
-                  <span>
-                    Produits — {activeRubrique.name} ({rubriqueProducts.length})
-                  </span>
-                </h3>
-                <span className="text-xs text-slate-500">
-                  Cliquez sur un produit pour voir la fiche technique ou demander un devis
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {rubriqueProducts.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onOpenDetails={(p) => onSelectProduct && onSelectProduct(p)}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })()}
       </div>
     );
   }

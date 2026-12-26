@@ -307,8 +307,7 @@ export default function AdminRubriquesPage() {
 
       const payload: CatalogueRubrique = {
         ...activeRubrique,
-        subcategories:
-          finalSubcategories.length > 0 ? finalSubcategories : [activeRubrique.name],
+        subcategories: finalSubcategories,
         subcategoryDetails: formSubcategoryDetails,
       };
 
@@ -460,13 +459,19 @@ export default function AdminRubriquesPage() {
               className="group bg-[#F8FAFC] rounded-2xl border border-slate-300/60 shadow-2xs hover:border-[#4D7C0F]/60 hover:shadow-md transition-all overflow-hidden flex flex-col cursor-pointer"
             >
               <div className="relative aspect-[16/10] bg-[#E4E9F0] overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={rub.image}
-                  alt={rub.name}
-                  loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
+                {rub.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={rub.image}
+                    alt={rub.name}
+                    loading="lazy"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-slate-400 text-[11px] font-semibold">
+                    Aucune photo
+                  </div>
+                )}
                 <span className="absolute top-2.5 left-2.5 w-7 h-7 rounded-full bg-[#4D7C0F] text-white text-xs font-black flex items-center justify-center shadow-xs">
                   {rub.letter}
                 </span>
@@ -516,12 +521,18 @@ export default function AdminRubriquesPage() {
             {/* Modal Header */}
             <div className="px-6 py-4 bg-[#E4E9F0] border-b border-slate-300/70 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={activeRubrique.image}
-                  alt={activeRubrique.name}
-                  className="w-11 h-9 rounded-lg object-cover border border-slate-300 shrink-0"
-                />
+                {activeRubrique.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={activeRubrique.image}
+                    alt={activeRubrique.name}
+                    className="w-11 h-9 rounded-lg object-cover border border-slate-300 shrink-0"
+                  />
+                ) : (
+                  <div className="w-11 h-9 rounded-lg bg-white border border-slate-300 flex items-center justify-center text-[10px] font-black text-[#4D7C0F] shrink-0">
+                    {activeRubrique.letter}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-sm font-black text-slate-900 truncate">
