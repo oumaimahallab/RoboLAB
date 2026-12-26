@@ -26,7 +26,44 @@ export default function ContactPage() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [ticketId, setTicketId] = useState("");
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState("");
   const [liveSettings, setLiveSettings] = useState<Record<string, string>>({});
+
+  const clearFieldError = (field: string) => {
+    if (formErrors[field]) {
+      setFormErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+    if (submitError) setSubmitError("");
+  };
+
+  const validateContactForm = (): boolean => {
+    const errs: Record<string, string> = {};
+    if (formData.name.trim().length < 2) {
+      errs.name = "Le nom et prénom sont obligatoires.";
+    }
+    if (!formData.company.trim()) {
+      errs.company = "La société ou laboratoire est obligatoire.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      errs.email = "Veuillez saisir une adresse e-mail valide.";
+    }
+    if (formData.phone.trim().length < 6) {
+      errs.phone = "Le numéro de téléphone est obligatoire.";
+    }
+    if (!formData.city.trim()) {
+      errs.city = "La ville est obligatoire.";
+    }
+    if (formData.message.trim().length < 3) {
+      errs.message = "Veuillez saisir votre message.";
+    }
+    setFormErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   useEffect(() => {
     let active = true;
@@ -94,23 +131,43 @@ export default function ContactPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setSubmitError("");
+    if (!validateContactForm()) {
+      setSubmitError("Veuillez remplir tous les champs obligatoires marqués en rouge.");
+      return;
+    }
 
+    setLoading(true);
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          ...formData,
+          name: formData.name.trim(),
+          company: formData.company.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          city: formData.city.trim(),
+          message: formData.message.trim(),
+        })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setSubmitError(
+          data?.error || "Impossible d'envoyer le message. Vérifiez les champs obligatoires."
+        );
+        return;
+      }
       if (data.id) {
         setTicketId(data.id);
       }
+      setSubmitted(true);
     } catch (err) {
       console.error("Erreur transmission formulaire contact :", err);
+      setSubmitError("Erreur réseau lors de l'envoi. Veuillez réessayer.");
     } finally {
       setLoading(false);
-      setSubmitted(true);
     }
   };
 
@@ -318,80 +375,136 @@ export default function ContactPage() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                {submitError && (
+                  <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                    {submitError}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Nom & Prénom *
+                    <label className={`block text-xs font-semibold mb-1.5 ${formErrors.name ? "text-red-600" : "text-slate-700"}`}>
+                      Nom &amp; Prénom *
                     </label>
                     <input
                       type="text"
                       required
                       value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, name: e.target.value });
+                        clearFieldError("name");
+                      }}
                       placeholder="Votre nom et prénom"
-                      className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
+                      className={`w-full text-xs px-3.5 py-2.5 rounded-xl focus:outline-none transition-all ${
+                        formErrors.name
+                          ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                          : "bg-white border border-slate-300/90 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F]"
+                      }`}
                     />
+                    {formErrors.name && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.name}</p>
+                    )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className={`block text-xs font-semibold mb-1.5 ${formErrors.company ? "text-red-600" : "text-slate-700"}`}>
                       Société / Laboratoire *
                     </label>
                     <input
                       type="text"
                       required
                       value={formData.company}
-                      onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, company: e.target.value });
+                        clearFieldError("company");
+                      }}
                       placeholder="Nom de votre établissement"
-                      className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
+                      className={`w-full text-xs px-3.5 py-2.5 rounded-xl focus:outline-none transition-all ${
+                        formErrors.company
+                          ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                          : "bg-white border border-slate-300/90 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F]"
+                      }`}
                     />
+                    {formErrors.company && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.company}</p>
+                    )}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className={`block text-xs font-semibold mb-1.5 ${formErrors.email ? "text-red-600" : "text-slate-700"}`}>
                       Adresse E-mail *
                     </label>
                     <input
                       type="email"
                       required
                       value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, email: e.target.value });
+                        clearFieldError("email");
+                      }}
                       placeholder="contact@exemple.ma"
-                      className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
+                      className={`w-full text-xs px-3.5 py-2.5 rounded-xl focus:outline-none transition-all ${
+                        formErrors.email
+                          ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                          : "bg-white border border-slate-300/90 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F]"
+                      }`}
                     />
+                    {formErrors.email && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.email}</p>
+                    )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className={`block text-xs font-semibold mb-1.5 ${formErrors.phone ? "text-red-600" : "text-slate-700"}`}>
                       Numéro de Téléphone *
                     </label>
                     <input
                       type="tel"
                       required
                       value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, phone: e.target.value });
+                        clearFieldError("phone");
+                      }}
                       placeholder="+212 6..."
-                      className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
+                      className={`w-full text-xs px-3.5 py-2.5 rounded-xl focus:outline-none transition-all ${
+                        formErrors.phone
+                          ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                          : "bg-white border border-slate-300/90 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F]"
+                      }`}
                     />
+                    {formErrors.phone && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.phone}</p>
+                    )}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className={`block text-xs font-semibold mb-1.5 ${formErrors.city ? "text-red-600" : "text-slate-700"}`}>
                       Ville *
                     </label>
                     <input
                       type="text"
                       required
                       value={formData.city}
-                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, city: e.target.value });
+                        clearFieldError("city");
+                      }}
                       placeholder="Casablanca, Rabat, Tanger..."
-                      className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
+                      className={`w-full text-xs px-3.5 py-2.5 rounded-xl focus:outline-none transition-all ${
+                        formErrors.city
+                          ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                          : "bg-white border border-slate-300/90 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F]"
+                      }`}
                     />
+                    {formErrors.city && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.city}</p>
+                    )}
                   </div>
 
                   <div>
@@ -414,17 +527,27 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className={`block text-xs font-semibold mb-1.5 ${formErrors.message ? "text-red-600" : "text-slate-700"}`}>
                     Votre Message / Références souhaitées *
                   </label>
                   <textarea
                     required
                     rows={4}
                     value={formData.message}
-                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, message: e.target.value });
+                      clearFieldError("message");
+                    }}
                     placeholder="Précisez les références, quantités, délais requis..."
-                    className="w-full text-xs px-3.5 py-2.5 bg-white border border-slate-300/90 rounded-xl focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F] focus:outline-none transition-all"
+                    className={`w-full text-xs px-3.5 py-2.5 rounded-xl focus:outline-none transition-all ${
+                      formErrors.message
+                        ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                        : "bg-white border border-slate-300/90 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:border-[#4D7C0F]"
+                    }`}
                   ></textarea>
+                  {formErrors.message && (
+                    <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.message}</p>
+                  )}
                 </div>
 
                 <div className="pt-2 flex flex-col sm:flex-row gap-3">

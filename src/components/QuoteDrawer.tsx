@@ -48,6 +48,44 @@ export default function QuoteDrawer() {
     notes: "",
   });
   const [quoteReference, setQuoteReference] = useState("");
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    if (formErrors[field]) {
+      setFormErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+    if (submitError) setSubmitError("");
+  };
+
+  const validateDrawerForm = (): boolean => {
+    const errs: Record<string, string> = {};
+    if (formData.fullName.trim().length < 2) {
+      errs.fullName = "Le nom et prénom sont obligatoires.";
+    }
+    if (!formData.company.trim()) {
+      errs.company = "Le nom de la société ou laboratoire est obligatoire.";
+    }
+    if (formData.clientIce.trim().length < 3) {
+      errs.clientIce = "Le numéro ICE Client est obligatoire.";
+    }
+    if (formData.phone.trim().length < 6) {
+      errs.phone = "Le numéro de téléphone est obligatoire.";
+    }
+    if (!formData.city.trim()) {
+      errs.city = "La ville est obligatoire.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      errs.email = "Veuillez saisir une adresse e-mail valide.";
+    }
+    setFormErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   const handlePrintPdfSummary = () => {
     const win = window.open("", "_blank", "width=900,height=1050");
@@ -271,32 +309,47 @@ export default function QuoteDrawer() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError("");
+    if (!validateDrawerForm()) {
+      setSubmitError("Veuillez remplir tous les champs obligatoires en rouge.");
+      return;
+    }
+
     const ref = `RB-${Math.floor(100000 + Math.random() * 900000)}`;
     setQuoteReference(ref);
+    setSubmitting(true);
 
     try {
-      // 1. Submit to server API (saves to database & notifies hallaboumaima@gmail.com)
-      await fetch("/api/devis", {
+      const res = await fetch("/api/devis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fullName: formData.fullName,
-          company: formData.company,
-          clientIce: formData.clientIce,
-          phone: formData.phone,
-          email: formData.email,
-          city: formData.city,
+          fullName: formData.fullName.trim(),
+          company: formData.company.trim(),
+          clientIce: formData.clientIce.trim(),
+          phone: formData.phone.trim(),
+          email: formData.email.trim(),
+          city: formData.city.trim(),
           sector: formData.sector,
-          notes: formData.notes,
+          notes: formData.notes.trim(),
           items: items,
           quoteReference: ref,
         }),
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setSubmitError(
+          data?.error || "Impossible d'envoyer la demande. Vérifiez les champs obligatoires."
+        );
+        return;
+      }
+      setStep("success");
     } catch (err) {
       console.error("Erreur transmission API :", err);
+      setSubmitError("Erreur réseau lors de l'envoi. Veuillez réessayer.");
+    } finally {
+      setSubmitting(false);
     }
-
-    setStep("success");
   };
 
   const handleReset = () => {
@@ -443,30 +496,46 @@ export default function QuoteDrawer() {
             )}
 
             {step === "form" && (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <p className="text-xs text-slate-600 mb-2">
                   Renseignez vos coordonnées pour recevoir votre devis chiffré officiel sous 24h ouvrées.
                 </p>
 
+                {submitError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                    {submitError}
+                  </div>
+                )}
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nom & Prénom *
+                  <label className={`block text-xs font-semibold mb-1 ${formErrors.fullName ? "text-red-600" : "text-slate-700"}`}>
+                    Nom &amp; Prénom *
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       required
                       value={formData.fullName}
-                      onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, fullName: e.target.value });
+                        clearFieldError("fullName");
+                      }}
                       placeholder="Votre nom et prénom"
-                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
+                      className={`w-full pl-9 pr-3 py-2 text-xs rounded-lg focus:outline-none transition-colors ${
+                        formErrors.fullName
+                          ? "border-2 border-red-500 bg-red-50/40 focus:ring-2 focus:ring-red-500/25"
+                          : "border border-slate-300 focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22]"
+                      }`}
                     />
-                    <User className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                    <User className={`w-4 h-4 absolute left-2.5 top-2.5 ${formErrors.fullName ? "text-red-500" : "text-slate-400"}`} />
                   </div>
+                  {formErrors.fullName && (
+                    <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.fullName}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className={`block text-xs font-semibold mb-1 ${formErrors.company ? "text-red-600" : "text-slate-700"}`}>
                     Société / Établissement / Laboratoire *
                   </label>
                   <div className="relative">
@@ -474,31 +543,51 @@ export default function QuoteDrawer() {
                       type="text"
                       required
                       value={formData.company}
-                      onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, company: e.target.value });
+                        clearFieldError("company");
+                      }}
                       placeholder="Nom de votre établissement"
-                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
+                      className={`w-full pl-9 pr-3 py-2 text-xs rounded-lg focus:outline-none transition-colors ${
+                        formErrors.company
+                          ? "border-2 border-red-500 bg-red-50/40 focus:ring-2 focus:ring-red-500/25"
+                          : "border border-slate-300 focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22]"
+                      }`}
                     />
-                    <Building2 className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                    <Building2 className={`w-4 h-4 absolute left-2.5 top-2.5 ${formErrors.company ? "text-red-500" : "text-slate-400"}`} />
                   </div>
+                  {formErrors.company && (
+                    <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.company}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className={`block text-xs font-semibold mb-1 ${formErrors.clientIce ? "text-red-600" : "text-slate-700"}`}>
                     ICE Client *
                   </label>
                   <input
                     type="text"
                     required
                     value={formData.clientIce}
-                    onChange={(e) => setFormData({ ...formData, clientIce: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, clientIce: e.target.value });
+                      clearFieldError("clientIce");
+                    }}
                     placeholder="Ex: 001234567000089"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
+                    className={`w-full px-3 py-2 text-xs font-mono rounded-lg focus:outline-none transition-colors ${
+                      formErrors.clientIce
+                        ? "border-2 border-red-500 bg-red-50/40 focus:ring-2 focus:ring-red-500/25"
+                        : "border border-slate-300 focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22]"
+                    }`}
                   />
+                  {formErrors.clientIce && (
+                    <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.clientIce}</p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className={`block text-xs font-semibold mb-1 ${formErrors.phone ? "text-red-600" : "text-slate-700"}`}>
                       Téléphone *
                     </label>
                     <div className="relative">
@@ -506,16 +595,26 @@ export default function QuoteDrawer() {
                         type="tel"
                         required
                         value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, phone: e.target.value });
+                          clearFieldError("phone");
+                        }}
                         placeholder="+212 6 XX XX XX XX"
-                        className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
+                        className={`w-full pl-9 pr-3 py-2 text-xs rounded-lg focus:outline-none transition-colors ${
+                          formErrors.phone
+                            ? "border-2 border-red-500 bg-red-50/40 focus:ring-2 focus:ring-red-500/25"
+                            : "border border-slate-300 focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22]"
+                        }`}
                       />
-                      <Phone className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                      <Phone className={`w-4 h-4 absolute left-2.5 top-2.5 ${formErrors.phone ? "text-red-500" : "text-slate-400"}`} />
                     </div>
+                    {formErrors.phone && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.phone}</p>
+                    )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label className={`block text-xs font-semibold mb-1 ${formErrors.city ? "text-red-600" : "text-slate-700"}`}>
                       Ville au Maroc *
                     </label>
                     <div className="relative">
@@ -523,17 +622,27 @@ export default function QuoteDrawer() {
                         type="text"
                         required
                         value={formData.city}
-                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, city: e.target.value });
+                          clearFieldError("city");
+                        }}
                         placeholder="Votre ville"
-                        className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
+                        className={`w-full pl-9 pr-3 py-2 text-xs rounded-lg focus:outline-none transition-colors ${
+                          formErrors.city
+                            ? "border-2 border-red-500 bg-red-50/40 focus:ring-2 focus:ring-red-500/25"
+                            : "border border-slate-300 focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22]"
+                        }`}
                       />
-                      <MapPin className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                      <MapPin className={`w-4 h-4 absolute left-2.5 top-2.5 ${formErrors.city ? "text-red-500" : "text-slate-400"}`} />
                     </div>
+                    {formErrors.city && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.city}</p>
+                    )}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className={`block text-xs font-semibold mb-1 ${formErrors.email ? "text-red-600" : "text-slate-700"}`}>
                     E-mail professionnel *
                   </label>
                   <div className="relative">
@@ -541,12 +650,22 @@ export default function QuoteDrawer() {
                       type="email"
                       required
                       value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, email: e.target.value });
+                        clearFieldError("email");
+                      }}
                       placeholder="votre.email@domaine.com"
-                      className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22] focus:outline-none"
+                      className={`w-full pl-9 pr-3 py-2 text-xs rounded-lg focus:outline-none transition-colors ${
+                        formErrors.email
+                          ? "border-2 border-red-500 bg-red-50/40 focus:ring-2 focus:ring-red-500/25"
+                          : "border border-slate-300 focus:ring-2 focus:ring-[#2E8B22]/30 focus:border-[#2E8B22]"
+                      }`}
                     />
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                    <Mail className={`w-4 h-4 absolute left-2.5 top-2.5 ${formErrors.email ? "text-red-500" : "text-slate-400"}`} />
                   </div>
+                  {formErrors.email && (
+                    <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.email}</p>
+                  )}
                 </div>
 
                 <div>
@@ -591,10 +710,11 @@ export default function QuoteDrawer() {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 text-xs font-bold text-white bg-[#4D7C0F] hover:bg-[#3F6212] rounded-full shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    disabled={submitting}
+                    className="flex-1 py-2.5 text-xs font-bold text-white bg-[#4D7C0F] hover:bg-[#3F6212] rounded-full shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Envoyer la Demande</span>
+                    <span>{submitting ? "Envoi..." : "Envoyer la Demande"}</span>
                   </button>
                 </div>
               </form>

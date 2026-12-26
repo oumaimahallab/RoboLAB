@@ -40,34 +40,88 @@ export default function DevisPage() {
 
   const [submitted, setSubmitted] = useState(false);
   const [quoteReference, setQuoteReference] = useState("");
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    if (formErrors[field]) {
+      setFormErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+    if (submitError) setSubmitError("");
+  };
+
+  const validateDevisForm = (): boolean => {
+    const errs: Record<string, string> = {};
+    if (formData.fullName.trim().length < 2) {
+      errs.fullName = "Le nom et prénom sont obligatoires.";
+    }
+    if (!formData.company.trim()) {
+      errs.company = "La raison sociale / laboratoire est obligatoire.";
+    }
+    if (formData.ice.trim().length < 3) {
+      errs.ice = "Le numéro ICE Client est obligatoire.";
+    }
+    if (formData.phone.trim().length < 6) {
+      errs.phone = "Le téléphone de contact est obligatoire.";
+    }
+    if (!formData.city.trim()) {
+      errs.city = "La ville de livraison est obligatoire.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      errs.email = "Veuillez saisir une adresse e-mail valide.";
+    }
+    setFormErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError("");
+    if (!validateDevisForm()) {
+      setSubmitError("Veuillez remplir tous les champs obligatoires marqués en rouge.");
+      return;
+    }
+
     const ref = `RB-DEV-${Math.floor(100000 + Math.random() * 900000)}`;
     setQuoteReference(ref);
+    setSubmitting(true);
 
     try {
-      await fetch("/api/devis", {
+      const res = await fetch("/api/devis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fullName: formData.fullName,
-          company: formData.company,
-          clientIce: formData.ice,
-          phone: formData.phone,
-          email: formData.email,
-          city: formData.city,
+          fullName: formData.fullName.trim(),
+          company: formData.company.trim(),
+          clientIce: formData.ice.trim(),
+          phone: formData.phone.trim(),
+          email: formData.email.trim(),
+          city: formData.city.trim(),
           sector: formData.sector,
-          notes: formData.notes,
+          notes: formData.notes.trim(),
           items: items,
           quoteReference: ref,
         }),
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setSubmitError(
+          data?.error || "Impossible d'envoyer le devis. Vérifiez vos informations."
+        );
+        return;
+      }
+      setSubmitted(true);
     } catch (err) {
       console.error("Erreur enregistrement devis :", err);
+      setSubmitError("Erreur réseau lors de l'envoi. Veuillez réessayer.");
+    } finally {
+      setSubmitting(false);
     }
-
-    setSubmitted(true);
   };
 
   const generateWhatsAppUrl = () => {
@@ -271,94 +325,160 @@ export default function DevisPage() {
                   Veuillez renseigner les informations indispensables à l&apos;émission de la proposition commerciale officielle.
                 </p>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                  {submitError && (
+                    <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                      {submitError}
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className={`block text-xs font-bold mb-1 ${formErrors.fullName ? "text-red-600" : "text-slate-700"}`}>
                         Nom et Prénom du demandeur *
                       </label>
                       <input
                         type="text"
                         required
                         value={formData.fullName}
-                        onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, fullName: e.target.value });
+                          clearFieldError("fullName");
+                        }}
                         placeholder="Votre nom et prénom"
-                        className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        className={`w-full text-xs p-2.5 rounded-xl focus:outline-none transition-colors ${
+                          formErrors.fullName
+                            ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                            : "bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-lime-500"
+                        }`}
                       />
+                      {formErrors.fullName && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.fullName}</p>
+                      )}
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className={`block text-xs font-bold mb-1 ${formErrors.company ? "text-red-600" : "text-slate-700"}`}>
                         Raison Sociale / Laboratoire *
                       </label>
                       <input
                         type="text"
                         required
                         value={formData.company}
-                        onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, company: e.target.value });
+                          clearFieldError("company");
+                        }}
                         placeholder="Nom de votre établissement"
-                        className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        className={`w-full text-xs p-2.5 rounded-xl focus:outline-none transition-colors ${
+                          formErrors.company
+                            ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                            : "bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-lime-500"
+                        }`}
                       />
+                      {formErrors.company && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.company}</p>
+                      )}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className={`block text-xs font-bold mb-1 ${formErrors.ice ? "text-red-600" : "text-slate-700"}`}>
                         ICE Client *
                       </label>
                       <input
                         type="text"
                         required
                         value={formData.ice}
-                        onChange={(e) => setFormData({ ...formData, ice: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, ice: e.target.value });
+                          clearFieldError("ice");
+                        }}
                         placeholder="001234567000089"
-                        className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        className={`w-full text-xs p-2.5 font-mono rounded-xl focus:outline-none transition-colors ${
+                          formErrors.ice
+                            ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                            : "bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-lime-500"
+                        }`}
                       />
+                      {formErrors.ice && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.ice}</p>
+                      )}
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className={`block text-xs font-bold mb-1 ${formErrors.phone ? "text-red-600" : "text-slate-700"}`}>
                         Téléphone de contact *
                       </label>
                       <input
                         type="tel"
                         required
                         value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, phone: e.target.value });
+                          clearFieldError("phone");
+                        }}
                         placeholder="+212 6..."
-                        className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        className={`w-full text-xs p-2.5 rounded-xl focus:outline-none transition-colors ${
+                          formErrors.phone
+                            ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                            : "bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-lime-500"
+                        }`}
                       />
+                      {formErrors.phone && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.phone}</p>
+                      )}
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className={`block text-xs font-bold mb-1 ${formErrors.city ? "text-red-600" : "text-slate-700"}`}>
                         Ville de livraison *
                       </label>
                       <input
                         type="text"
                         required
                         value={formData.city}
-                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, city: e.target.value });
+                          clearFieldError("city");
+                        }}
                         placeholder="Casablanca, Agadir..."
-                        className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        className={`w-full text-xs p-2.5 rounded-xl focus:outline-none transition-colors ${
+                          formErrors.city
+                            ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                            : "bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-lime-500"
+                        }`}
                       />
+                      {formErrors.city && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.city}</p>
+                      )}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className={`block text-xs font-bold mb-1 ${formErrors.email ? "text-red-600" : "text-slate-700"}`}>
                         E-mail professionnel *
                       </label>
                       <input
                         type="email"
                         required
                         value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, email: e.target.value });
+                          clearFieldError("email");
+                        }}
                         placeholder="achat@votre-entreprise.ma"
-                        className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-lime-500 focus:outline-none"
+                        className={`w-full text-xs p-2.5 rounded-xl focus:outline-none transition-colors ${
+                          formErrors.email
+                            ? "bg-red-50/40 border-2 border-red-500 focus:ring-2 focus:ring-red-500/25"
+                            : "bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-lime-500"
+                        }`}
                       />
+                      {formErrors.email && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">{formErrors.email}</p>
+                      )}
                     </div>
 
                     <div>
@@ -396,10 +516,15 @@ export default function DevisPage() {
                   <div className="pt-2 flex flex-col sm:flex-row gap-3">
                     <button
                       type="submit"
-                      className="flex-1 py-3 px-6 bg-slate-900 hover:bg-lime-600 text-white font-bold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
+                      disabled={submitting}
+                      className="flex-1 py-3 px-6 bg-slate-900 hover:bg-lime-600 text-white font-bold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                     >
                       <Send className="w-4 h-4" />
-                      <span>Valider et Recevoir mon Devis sous 24h</span>
+                      <span>
+                        {submitting
+                          ? "Envoi en cours..."
+                          : "Valider et Recevoir mon Devis sous 24h"}
+                      </span>
                     </button>
 
                     <a
