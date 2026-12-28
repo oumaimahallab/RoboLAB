@@ -121,9 +121,6 @@ export default function SubcategoryDetailModal({
                 >
                   {subcategory}
                 </h2>
-                <p className="text-[11px] font-medium text-slate-500 mt-1">
-                  Réf. catalogue : {subQuoteProd.reference}
-                </p>
               </div>
 
               {/* Full Description */}

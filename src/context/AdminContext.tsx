@@ -32,7 +32,7 @@ const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
-  const [viewMode, setViewModeState] = useState<AdminViewMode>("editor");
+  const [viewMode, setViewModeState] = useState<AdminViewMode>("client");
   const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isTextEditorOpen, setIsTextEditorOpen] = useState(false);
@@ -99,7 +99,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     setRefreshTrigger((prev) => prev + 1);
   };
 
-  const editMode = isAdmin && viewMode === "editor";
+  const editMode = false;
 
   return (
     <AdminContext.Provider
