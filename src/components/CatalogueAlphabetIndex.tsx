@@ -8,7 +8,6 @@ import {
   Layers,
   MessageCircle,
   ArrowRight,
-  Package,
   Plus,
   Check,
   LayoutGrid,
@@ -24,6 +23,7 @@ import {
 import { siteConfig } from "@/config/site";
 import { useQuote } from "@/context/QuoteContext";
 import { buildQuoteProductFromRubrique } from "@/components/CatalogueSmartSearch";
+import SubcategoryDetailModal from "@/components/SubcategoryDetailModal";
 
 export interface IndexEntry {
   label: string;
@@ -87,7 +87,11 @@ export default function CatalogueAlphabetIndex({
     }
     return null;
   });
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
   void initialExpandSubcategories;
+  void products;
+  void onSelectSubcategory;
+  void onSelectProduct;
 
   // Sync if URL param ?rubrique=... or live rubriques list updates
   useEffect(() => {
@@ -183,22 +187,8 @@ export default function CatalogueAlphabetIndex({
   }, [activeEntries]);
 
   const handleOpenRubrique = (rubrique: CatalogueRubrique) => {
+    setSelectedSubcategory(null);
     setActiveRubrique(rubrique);
-  };
-
-  // Count matching products in DB for a given subcategory or rubrique
-  const countMatchingProducts = (keyword: string) => {
-    const q = keyword.toLowerCase().trim();
-    if (!q) return 0;
-    const tokens = q
-      .replace(/[—–-]/g, " ")
-      .split(/\s+/)
-      .filter((t) => t.length > 2 && !["pour", "les", "des", "avec", "par"].includes(t));
-    if (tokens.length === 0) return 0;
-    return products.filter((p) => {
-      const hay = `${p.name} ${p.brand} ${p.subcategory || ""} ${p.categoryLabel || ""}`.toLowerCase();
-      return tokens.some((t) => hay.includes(t));
-    }).length;
   };
 
   // =========================================================================
@@ -215,7 +205,10 @@ export default function CatalogueAlphabetIndex({
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
           <button
             type="button"
-            onClick={() => setActiveRubrique(null)}
+            onClick={() => {
+              setSelectedSubcategory(null);
+              setActiveRubrique(null);
+            }}
             className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#4D7C0F] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -265,7 +258,6 @@ export default function CatalogueAlphabetIndex({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {activeRubrique.subcategories.map((sub, idx) => {
-                const matchCount = countMatchingProducts(sub);
                 const subDetail = activeRubrique.subcategoryDetails?.[sub];
                 const hasSubImage = Boolean(subDetail?.image && subDetail.image.trim());
                 const subQuoteProd = buildQuoteProductFromRubrique(activeRubrique, sub);
@@ -277,11 +269,21 @@ export default function CatalogueAlphabetIndex({
                 return (
                   <div
                     key={`${sub}-${idx}`}
-                    className="group rounded-2xl bg-white border border-slate-300/60 hover:border-[#4D7C0F]/60 shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between overflow-hidden"
+                    onClick={() => setSelectedSubcategory(sub)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedSubcategory(sub);
+                      }
+                    }}
+                    className="group rounded-2xl bg-white border border-slate-300/60 hover:border-[#4D7C0F]/60 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden cursor-pointer"
                   >
                     {/* Conditional Subcategory Image — ONLY rendered when an image is uploaded */}
                     {hasSubImage && (
                       <div className="relative aspect-[16/10] w-full bg-white border-b border-slate-100 p-3 flex items-center justify-center overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={subDetail!.image}
                           alt={sub}
@@ -296,28 +298,18 @@ export default function CatalogueAlphabetIndex({
 
                     <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                       <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          {!hasSubImage && (
+                        {!hasSubImage && (
+                          <div className="flex items-start justify-between gap-2">
                             <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#E7EFE0] text-[#3F6212] text-[11px] font-black shrink-0">
                               {String(idx + 1).padStart(2, "0")}
                             </span>
-                          )}
-                          {matchCount > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => onSelectSubcategory && onSelectSubcategory(activeRubrique, sub)}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-700 hover:text-[#3F6212] text-[10px] font-bold transition-colors cursor-pointer ml-auto"
-                            >
-                              <Package className="w-3 h-3 text-[#4D7C0F]" />
-                              {matchCount} fiche{matchCount > 1 ? "s" : ""}
-                            </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                         <h4 className="text-sm font-bold text-slate-900 group-hover:text-[#3F6212] transition-colors leading-snug">
                           {sub}
                         </h4>
                         {subDetail?.description ? (
-                          <p className="text-xs text-slate-600 leading-relaxed">
+                          <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
                             {subDetail.description}
                           </p>
                         ) : (
@@ -330,7 +322,10 @@ export default function CatalogueAlphabetIndex({
                       <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
                         <button
                           type="button"
-                          onClick={() => addToQuote(subQuoteProd, 1, undefined, false)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToQuote(subQuoteProd, 1, undefined, false);
+                          }}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                             isSubInQuote
                               ? "bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]"
@@ -351,20 +346,22 @@ export default function CatalogueAlphabetIndex({
                         </button>
 
                         <div className="flex items-center gap-1.5">
-                          {onSelectSubcategory && matchCount > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => onSelectSubcategory(activeRubrique, sub)}
-                              title="Voir les fiches"
-                              className="p-1.5 rounded-lg bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-600 hover:text-[#4D7C0F] transition-colors cursor-pointer"
-                            >
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedSubcategory(sub);
+                            }}
+                            title="Voir la fiche produit"
+                            className="p-1.5 rounded-lg bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-600 hover:text-[#4D7C0F] transition-colors cursor-pointer"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
                           <a
                             href={subWa}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
                             title={`WhatsApp : ${sub}`}
                             className="p-1.5 rounded-lg bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-600 hover:text-[#4D7C0F] transition-colors"
                           >
@@ -379,6 +376,14 @@ export default function CatalogueAlphabetIndex({
             </div>
           )}
         </div>
+
+        {selectedSubcategory && (
+          <SubcategoryDetailModal
+            rubrique={activeRubrique}
+            subcategory={selectedSubcategory}
+            onClose={() => setSelectedSubcategory(null)}
+          />
+        )}
       </div>
     );
   }

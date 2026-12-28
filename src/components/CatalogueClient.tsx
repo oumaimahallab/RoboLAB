@@ -9,12 +9,14 @@ import {
   Plus,
   Check,
   ArrowLeft,
+  ArrowRight,
   FileCheck,
 } from "lucide-react";
 import CatalogueAlphabetIndex from "@/components/CatalogueAlphabetIndex";
 import CatalogueSmartSearch, {
   buildQuoteProductFromRubrique,
 } from "@/components/CatalogueSmartSearch";
+import SubcategoryDetailModal from "@/components/SubcategoryDetailModal";
 import { CatalogueRubrique } from "@/data/catalogueRubriques";
 import { Product, Category } from "@/types";
 import { siteConfig } from "@/config/site";
@@ -56,6 +58,10 @@ function CatalogueContent({
     useState<Category[]>(initialCategories);
   const [rubriquesList, setRubriquesList] =
     useState<CatalogueRubrique[]>(initialRubriques);
+  const [modalEntry, setModalEntry] = useState<{
+    rubrique: CatalogueRubrique;
+    subcategory: string;
+  } | null>(null);
   const { refreshTrigger, isAdmin, editMode } = useAdmin();
   const { items: quoteItems, addToQuote, totalItems, openDrawer } = useQuote();
 
@@ -362,7 +368,24 @@ function CatalogueContent({
                   return (
                     <div
                       key={`${entry.rubrique.id}-${entry.subcategory}-${idx}`}
-                      className="group rounded-2xl bg-white border border-slate-300/60 hover:border-[#4D7C0F]/60 shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between overflow-hidden"
+                      onClick={() =>
+                        setModalEntry({
+                          rubrique: entry.rubrique,
+                          subcategory: entry.subcategory,
+                        })
+                      }
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setModalEntry({
+                            rubrique: entry.rubrique,
+                            subcategory: entry.subcategory,
+                          });
+                        }
+                      }}
+                      className="group rounded-2xl bg-white border border-slate-300/60 hover:border-[#4D7C0F]/60 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden cursor-pointer"
                     >
                       {hasSubImg && (
                         <div className="relative aspect-[16/10] w-full bg-white border-b border-slate-100 p-3 flex items-center justify-center overflow-hidden">
@@ -380,7 +403,7 @@ function CatalogueContent({
                           <span className="text-[10px] font-bold uppercase tracking-wider text-[#4D7C0F]">
                             {entry.rubrique.name} • {entry.rubrique.familyLabel}
                           </span>
-                          <h3 className="text-sm font-black text-slate-900 leading-snug">
+                          <h3 className="text-sm font-black text-slate-900 group-hover:text-[#3F6212] transition-colors leading-snug">
                             {entry.subcategory}
                           </h3>
                           {entry.description && (
@@ -392,9 +415,10 @@ function CatalogueContent({
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() =>
-                              addToQuote(subQuoteProd, 1, undefined, false)
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              addToQuote(subQuoteProd, 1, undefined, false);
+                            }}
                             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
                               isSubInQuote
                                 ? "bg-[#E7EFE0] text-[#3F6212] border border-[#C8DAB8]"
@@ -414,15 +438,32 @@ function CatalogueContent({
                             )}
                           </button>
 
-                          <a
-                            href={subWa}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={`WhatsApp : ${entry.subcategory}`}
-                            className="p-2 rounded-xl bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-600 hover:text-[#4D7C0F] transition-colors"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                          </a>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setModalEntry({
+                                  rubrique: entry.rubrique,
+                                  subcategory: entry.subcategory,
+                                });
+                              }}
+                              title="Voir la fiche produit"
+                              className="p-2 rounded-xl bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-600 hover:text-[#4D7C0F] transition-colors cursor-pointer"
+                            >
+                              <ArrowRight className="w-4 h-4" />
+                            </button>
+                            <a
+                              href={subWa}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              title={`WhatsApp : ${entry.subcategory}`}
+                              className="p-2 rounded-xl bg-[#EEF2F6] hover:bg-[#E7EFE0] text-slate-600 hover:text-[#4D7C0F] transition-colors"
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                            </a>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -433,6 +474,14 @@ function CatalogueContent({
           </div>
         )}
       </div>
+
+      {modalEntry && (
+        <SubcategoryDetailModal
+          rubrique={modalEntry.rubrique}
+          subcategory={modalEntry.subcategory}
+          onClose={() => setModalEntry(null)}
+        />
+      )}
     </div>
   );
 }
