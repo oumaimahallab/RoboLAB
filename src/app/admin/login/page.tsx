@@ -20,6 +20,8 @@ export default function AdminLoginPage() {
   const router = useRouter();
   const { login } = useAdmin();
   const [password, setPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [requires2FA, setRequires2FA] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -33,7 +35,10 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/admin/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({
+          password,
+          ...(requires2FA ? { totpCode } : {}),
+        }),
       });
 
       const data = await res.json();
@@ -41,6 +46,11 @@ export default function AdminLoginPage() {
       if (data.success) {
         login();
         router.push("/admin/dashboard");
+      } else if (data.requires2FA) {
+        setRequires2FA(true);
+        if (data.error) {
+          setError(data.error);
+        }
       } else {
         setError(data.error || "Mot de passe administrateur incorrect.");
       }
@@ -273,39 +283,78 @@ export default function AdminLoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Mot de passe administrateur
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoFocus
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full text-sm p-3.5 pr-11 bg-[#F4F6F9]/90 focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-all"
-                  />
+              {!requires2FA ? (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Mot de passe administrateur
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      autoFocus
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="w-full text-sm p-3.5 pr-11 bg-[#F4F6F9]/90 focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      tabIndex={-1}
+                      aria-label={
+                        showPassword
+                          ? "Masquer le mot de passe"
+                          : "Afficher le mot de passe"
+                      }
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="p-3 rounded-xl bg-[#E7EFE0]/70 border border-[#C8DAB8] text-xs text-[#3F6212] font-semibold flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#4D7C0F] shrink-0" />
+                    <span>
+                      Double authentification (2FA) requise — ouvrez Google
+                      Authenticator
+                    </span>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Code à 6 chiffres (ou code de secours XXXX-XXXX)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      autoComplete="one-time-code"
+                      required
+                      autoFocus
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value)}
+                      placeholder="123456"
+                      className="w-full text-center tracking-[0.25em] font-mono text-lg font-bold p-3.5 bg-[#F4F6F9]/90 focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none transition-all"
+                    />
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    tabIndex={-1}
-                    aria-label={
-                      showPassword
-                        ? "Masquer le mot de passe"
-                        : "Afficher le mot de passe"
-                    }
+                    onClick={() => {
+                      setRequires2FA(false);
+                      setTotpCode("");
+                      setError("");
+                    }}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
                   >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
+                    ← Revenir au mot de passe
                   </button>
                 </div>
-              </div>
+              )}
 
               <button
                 type="submit"
@@ -319,7 +368,11 @@ export default function AdminLoginPage() {
                   </span>
                 ) : (
                   <>
-                    <span>Ouvrir le tableau de bord</span>
+                    <span>
+                      {requires2FA
+                        ? "Valider le code 2FA"
+                        : "Ouvrir le tableau de bord"}
+                    </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

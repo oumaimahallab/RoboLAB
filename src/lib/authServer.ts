@@ -7,7 +7,14 @@ import {
   SESSION_COOKIE_NAME,
   createAdminSessionToken,
   verifyAdminSessionToken,
+  getAdminAccessKey,
 } from "./authCrypto";
+import {
+  generateTotpSecret,
+  verifyTotpCode,
+  buildOtpAuthUri,
+  generateBackupCodes,
+} from "./totp";
 
 export { SESSION_COOKIE_NAME, createAdminSessionToken, verifyAdminSessionToken };
 
@@ -20,6 +27,10 @@ interface AdminAuthRecord {
   passwordHash: string;
   isDefault: boolean;
   updatedAt: string;
+  totpEnabled?: boolean;
+  totpSecret?: string;
+  totpPendingSecret?: string;
+  backupCodeHashes?: string[];
 }
 
 /**
@@ -168,16 +179,7 @@ export async function validateAdminPassword(password: string): Promise<boolean> 
   return verifyPasswordHash(password, record.passwordHash);
 }
 
-/**
- * Updates the admin password using scrypt hashing.
- */
-export async function updateAdminPassword(newPassword: string): Promise<void> {
-  const record: AdminAuthRecord = {
-    passwordHash: hashPassword(newPassword),
-    isDefault: false,
-    updatedAt: new Date().toISOString(),
-  };
-
+async function saveAuthRecord(record: AdminAuthRecord): Promise<void> {
   if (isNeonConfigured()) {
     await setKv(NEON_AUTH_KEY, record);
   } else {
@@ -185,7 +187,166 @@ export async function updateAdminPassword(newPassword: string): Promise<void> {
   }
 }
 
+/**
+ * Updates the admin password using scrypt hashing (preserves 2FA configuration).
+ */
+export async function updateAdminPassword(newPassword: string): Promise<void> {
+  const existing = await getOrInitAuthRecord();
+  const record: AdminAuthRecord = {
+    ...existing,
+    passwordHash: hashPassword(newPassword),
+    isDefault: false,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await saveAuthRecord(record);
+}
+
 export async function hasCustomAdminPassword(): Promise<boolean> {
   const record = await getOrInitAuthRecord();
   return !record.isDefault;
+}
+
+export async function isAdmin2FAEnabled(): Promise<boolean> {
+  const record = await getOrInitAuthRecord();
+  return Boolean(record.totpEnabled && record.totpSecret);
+}
+
+export async function getAdminSecurityStatus(): Promise<{
+  totpEnabled: boolean;
+  backupCodesRemaining: number;
+  accessGateConfigured: boolean;
+  hasCustomPassword: boolean;
+}> {
+  const record = await getOrInitAuthRecord();
+  return {
+    totpEnabled: Boolean(record.totpEnabled && record.totpSecret),
+    backupCodesRemaining: Array.isArray(record.backupCodeHashes)
+      ? record.backupCodeHashes.length
+      : 0,
+    accessGateConfigured: Boolean(getAdminAccessKey()),
+    hasCustomPassword: !record.isDefault,
+  };
+}
+
+/**
+ * Starts 2FA enrollment by generating and saving a pending Base32 TOTP secret.
+ */
+export async function beginAdmin2FASetup(): Promise<{
+  secret: string;
+  otpAuthUri: string;
+}> {
+  const record = await getOrInitAuthRecord();
+  const secret = generateTotpSecret();
+  const updated: AdminAuthRecord = {
+    ...record,
+    totpPendingSecret: secret,
+    updatedAt: new Date().toISOString(),
+  };
+  await saveAuthRecord(updated);
+  return {
+    secret,
+    otpAuthUri: buildOtpAuthUri(secret, "admin@robolab-tech.com", "ROBOLAB Admin"),
+  };
+}
+
+/**
+ * Confirms 2FA enrollment by verifying the first 6-digit code from Google Authenticator,
+ * then enables 2FA and returns 8 single-use plaintext backup codes (shown once).
+ */
+export async function confirmAdmin2FASetup(code: string): Promise<{
+  success: boolean;
+  backupCodes?: string[];
+  error?: string;
+}> {
+  const record = await getOrInitAuthRecord();
+  const pendingSecret = record.totpPendingSecret;
+  if (!pendingSecret) {
+    return {
+      success: false,
+      error: "Aucune configuration 2FA en cours. Cliquez d'abord sur Activer la 2FA.",
+    };
+  }
+
+  if (!verifyTotpCode(pendingSecret, code)) {
+    return {
+      success: false,
+      error: "Code à 6 chiffres invalide. Vérifiez l'heure de votre téléphone et réessayez.",
+    };
+  }
+
+  const backupCodes = generateBackupCodes(8);
+  const backupCodeHashes = backupCodes.map((c) => hashPassword(c.replace(/-/g, "").toUpperCase()));
+
+  const updated: AdminAuthRecord = {
+    ...record,
+    totpEnabled: true,
+    totpSecret: pendingSecret,
+    totpPendingSecret: undefined,
+    backupCodeHashes,
+    updatedAt: new Date().toISOString(),
+  };
+  await saveAuthRecord(updated);
+
+  return { success: true, backupCodes };
+}
+
+/**
+ * Disables 2FA after verifying the current admin password.
+ */
+export async function disableAdmin2FA(currentPassword: string): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  const valid = await validateAdminPassword(currentPassword);
+  if (!valid) {
+    return { success: false, error: "Mot de passe administrateur incorrect." };
+  }
+
+  const record = await getOrInitAuthRecord();
+  const updated: AdminAuthRecord = {
+    ...record,
+    totpEnabled: false,
+    totpSecret: undefined,
+    totpPendingSecret: undefined,
+    backupCodeHashes: [],
+    updatedAt: new Date().toISOString(),
+  };
+  await saveAuthRecord(updated);
+  return { success: true };
+}
+
+/**
+ * Verifies a 6-digit TOTP code OR consumes a single-use recovery code.
+ */
+export async function verifyAdmin2FACode(code: string): Promise<{
+  valid: boolean;
+  usedBackupCode?: boolean;
+}> {
+  if (!code || typeof code !== "string") return { valid: false };
+  const record = await getOrInitAuthRecord();
+  if (!record.totpEnabled || !record.totpSecret) return { valid: true };
+
+  // 1. Try 6-digit TOTP code first
+  if (verifyTotpCode(record.totpSecret, code)) {
+    return { valid: true, usedBackupCode: false };
+  }
+
+  // 2. Try single-use backup codes (format XXXX-XXXX or XXXXXXXX)
+  const normalizedBackup = code.replace(/[\s-]+/g, "").toUpperCase();
+  if (normalizedBackup.length === 8 && Array.isArray(record.backupCodeHashes)) {
+    for (let i = 0; i < record.backupCodeHashes.length; i++) {
+      if (verifyPasswordHash(normalizedBackup, record.backupCodeHashes[i])) {
+        const remaining = record.backupCodeHashes.filter((_, idx) => idx !== i);
+        await saveAuthRecord({
+          ...record,
+          backupCodeHashes: remaining,
+          updatedAt: new Date().toISOString(),
+        });
+        return { valid: true, usedBackupCode: true };
+      }
+    }
+  }
+
+  return { valid: false };
 }

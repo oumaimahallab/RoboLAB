@@ -2,6 +2,7 @@
 // Works in Next.js Edge Middleware, Node.js Server Components, and API Route Handlers
 
 export const SESSION_COOKIE_NAME = "robolab_admin_session";
+export const GATE_COOKIE_NAME = "robolab_admin_gate";
 
 const DEV_FALLBACK_SECRET = "robolab_dev_only_secret_do_not_use_in_production";
 
@@ -94,6 +95,69 @@ export async function verifyAdminSessionToken(
     if (timestamp > now + 60_000) return false;
     const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
     if (now - timestamp > maxAgeMs) return false;
+
+    const signatureBytes = hex2bytes(signatureHex);
+    if (!signatureBytes || signatureBytes.length !== 32) return false;
+
+    const enc = new TextEncoder();
+    const key = await getHmacKey();
+    return await crypto.subtle.verify("HMAC", key, signatureBytes, enc.encode(payload));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Constant-time string comparison safe for Edge Runtime and Node.js.
+ */
+export function constantTimeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/**
+ * Returns the configured secret access key (if any) used to hide /admin/login behind ?k=...
+ */
+export function getAdminAccessKey(): string {
+  return process.env.ADMIN_ACCESS_KEY?.trim() || "";
+}
+
+/**
+ * Creates a short-lived HMAC-signed gate token (valid 15 minutes) proving the visitor
+ * arrived with the secret ADMIN_ACCESS_KEY query parameter.
+ */
+export async function createAdminGateToken(): Promise<string> {
+  const timestamp = Date.now();
+  const payload = `gate:${timestamp}`;
+  const enc = new TextEncoder();
+  const key = await getHmacKey();
+  const signatureBuffer = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+  return `${payload}.${buf2hex(signatureBuffer)}`;
+}
+
+/**
+ * Verifies the short-lived admin gate token (15 minutes max age).
+ */
+export async function verifyAdminGateToken(
+  token: string | undefined | null
+): Promise<boolean> {
+  if (!token || typeof token !== "string") return false;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 2) return false;
+    const [payload, signatureHex] = parts;
+    if (!payload.startsWith("gate:")) return false;
+
+    const timestamp = Number.parseInt(payload.slice(5), 10);
+    if (!Number.isFinite(timestamp)) return false;
+
+    const now = Date.now();
+    if (timestamp > now + 60_000) return false;
+    if (now - timestamp > 15 * 60 * 1000) return false;
 
     const signatureBytes = hex2bytes(signatureHex);
     if (!signatureBytes || signatureBytes.length !== 32) return false;

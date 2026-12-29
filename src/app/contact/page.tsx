@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   ExternalLink,
 } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { siteConfig, buildGoogleMapsQuery } from "@/config/site";
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -85,6 +85,10 @@ export default function ContactPage() {
   const contactWhatsapp = liveSettings.contactWhatsApp || siteConfig.contact.whatsapp;
   const contactLandline = liveSettings.phoneCasablanca || siteConfig.contact.phoneCasablanca;
   const contactHours = liveSettings.hours || "";
+  const siegeAddress =
+    liveSettings.addressSiege ||
+    siteConfig.siegeAddress ||
+    "RES AL FATH 217 BD BRAHIM ROUDANI PROLONGE, 1er Etage N°3 - Casablanca";
   const officialAddress =
     liveSettings.addressCasablanca ||
     siteConfig.branches[0]?.address ||
@@ -176,6 +180,7 @@ export default function ContactPage() {
     return `https://wa.me/${contactWhatsapp}?text=${encodeURIComponent(text)}`;
   };
 
+  const siegeMapsQuery = buildGoogleMapsQuery(siegeAddress);
   const mapsQuery = encodeURIComponent(`ROBOLAB TECHNOLOGY, ${officialAddress}`);
 
   return (
@@ -286,7 +291,28 @@ export default function ContactPage() {
                   </div>
                 </div>
 
-                {/* Clickable Address -> Google Maps */}
+                {/* Clickable Siège Social Address -> Google Maps */}
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${siegeMapsQuery}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Ouvrir le Siège Social sur Google Maps"
+                  className="group flex items-start gap-3.5 p-3 -mx-3 rounded-2xl hover:bg-white/5 transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 group-hover:bg-[#4D7C0F] transition-colors">
+                    <MapPin className="w-4 h-4 text-[#A3E635] group-hover:text-white" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Siège Social
+                    </span>
+                    <p className="text-xs text-slate-200 group-hover:text-[#A3E635] font-medium leading-relaxed transition-colors">
+                      {siegeAddress}
+                    </p>
+                  </div>
+                </a>
+
+                {/* Clickable Agence Casablanca Address -> Google Maps */}
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
                   target="_blank"
@@ -299,7 +325,7 @@ export default function ContactPage() {
                   </div>
                   <div className="space-y-0.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Siège Casablanca
+                      Agence &amp; Showroom Casablanca
                     </span>
                     <p className="text-xs text-slate-200 group-hover:text-[#A3E635] font-medium leading-relaxed transition-colors">
                       {officialAddress}
@@ -583,11 +609,14 @@ export default function ContactPage() {
           </div>
         </div>
 
-        {/* 3. Full-Width Panoramic Google Maps Showcase */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+        {/* 3. Full-Width Panoramic Google Maps Showcase (Agence & Showroom Casablanca) */}
+        <div
+          id="localisation"
+          className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden scroll-mt-24"
+        >
           <div className="w-full h-80 md:h-96 bg-slate-200">
             <iframe
-              title="Localisation ROBOLAB TECHNOLOGY Casablanca"
+              title="Localisation Agence & Showroom ROBOLAB TECHNOLOGY Casablanca"
               src={`https://maps.google.com/maps?q=${mapsQuery}&t=&z=17&ie=UTF8&iwloc=B&output=embed`}
               width="100%"
               height="100%"
@@ -600,7 +629,7 @@ export default function ContactPage() {
             <div className="flex items-center gap-2.5 text-xs text-slate-700">
               <MapPin className="w-4 h-4 text-[#4D7C0F] shrink-0" />
               <span>
-                <strong className="text-slate-900">ROBOLAB TECHNOLOGY</strong> — {officialAddress}
+                <strong className="text-slate-900">ROBOLAB TECHNOLOGY (Agence &amp; Showroom Casablanca)</strong> — {officialAddress}
               </span>
             </div>
             <a

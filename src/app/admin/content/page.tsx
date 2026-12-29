@@ -77,6 +77,7 @@ export default function AdminContentPage() {
     setActiveTab(tab);
     if (tab === "about") setPreviewPath("/a-propos");
     else if (tab === "contacts") setPreviewPath("/contact");
+    else if (tab === "footer") setPreviewPath("/contact#localisation");
     else setPreviewPath("/");
   };
 
@@ -127,8 +128,8 @@ export default function AdminContentPage() {
             <span>Contenu du Site &amp; Aperçu en Direct</span>
           </h1>
           <p className="text-xs text-slate-600 mt-1">
-            Modifiez vos coordonnées, l&apos;Accueil, la page À Propos et le Pied
-            de page / Adresse avec aperçu en direct.
+            Modifiez l&apos;Accueil, la page À Propos, vos coordonnées ainsi que
+            vos adresses et mentions institutionnelles avec aperçu en direct.
           </p>
         </div>
 
@@ -191,13 +192,13 @@ export default function AdminContentPage() {
           onSubmit={handleSave}
           className={`space-y-5 ${showPreview ? "xl:col-span-6" : ""}`}
         >
-          {/* Section Switcher Pills (Logical Site Order: Accueil → À Propos → Coordonnées → Pied de page) */}
+          {/* Section Switcher Pills (Logical Site Order: Accueil → À Propos → Coordonnées → Localisation) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
             {[
               { key: "home" as const, label: "Accueil", icon: Sparkles },
               { key: "about" as const, label: "À Propos", icon: Building2 },
               { key: "contacts" as const, label: "Coordonnées", icon: Phone },
-              { key: "footer" as const, label: "Pied de page", icon: MapPin },
+              { key: "footer" as const, label: "Localisation", icon: MapPin },
             ].map((tab) => {
               const Icon = tab.icon;
               const isSelected = activeTab === tab.key;
@@ -509,18 +510,33 @@ export default function AdminContentPage() {
             </div>
           )}
 
-          {/* TAB 4: PIED DE PAGE & ADRESSE */}
+          {/* TAB 4: LOCALISATION & INFORMATIONS INSTITUTIONNELLES */}
           {activeTab === "footer" && (
             <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs space-y-5">
               <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#4D7C0F]" />
-                <span>Pied de Page &amp; Adresse Casablanca</span>
+                <span>Localisation &amp; Mentions institutionnelles</span>
               </h2>
 
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Adresse Officielle Casablanca (Pied de page &amp; Maps)
+                    Adresse du Siège Social
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.addressSiege || ""}
+                    onChange={(e) =>
+                      updateField({ addressSiege: e.target.value })
+                    }
+                    placeholder="RES AL FATH 217 BD BRAHIM ROUDANI PROLONGE, 1er Etage N°3 - Casablanca"
+                    className="w-full text-xs p-2.5 bg-[#F4F6F9] focus:bg-white border border-slate-200 focus:border-[#4D7C0F] rounded-xl text-slate-900 focus:ring-2 focus:ring-[#4D7C0F]/25 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Adresse de l&apos;Agence &amp; Showroom (Casablanca)
                   </label>
                   <input
                     type="text"
@@ -535,7 +551,7 @@ export default function AdminContentPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Texte de Présentation (Colonne gauche du Pied de page)
+                    Présentation institutionnelle de l&apos;entreprise
                   </label>
                   <textarea
                     rows={3}
@@ -549,7 +565,7 @@ export default function AdminContentPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Mention Copyright (Bas de page)
+                    Mention légale &amp; Copyright
                   </label>
                   <input
                     type="text"
@@ -596,7 +612,7 @@ export default function AdminContentPage() {
                     type="button"
                     onClick={() => setPreviewPath(p.path)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                      previewPath === p.path
+                      previewPath.split("#")[0] === p.path
                         ? "bg-white text-slate-900 shadow-2xs"
                         : "text-slate-600 hover:text-slate-900"
                     }`}

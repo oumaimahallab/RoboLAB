@@ -17,6 +17,10 @@ export const metadata: Metadata = {
 
 export default async function MentionsLegalesPage() {
   const settings = await getStoredSiteSettings();
+  const siegeAddress =
+    settings.addressSiege ||
+    siteConfig.siegeAddress ||
+    "RES AL FATH 217 BD BRAHIM ROUDANI PROLONGE, 1er Etage N°3 - Casablanca";
   const address =
     settings.addressCasablanca ||
     siteConfig.branches[0]?.address ||
@@ -79,6 +83,12 @@ export default async function MentionsLegalesPage() {
             <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 sm:col-span-2">
               <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Siège social
+              </dt>
+              <dd className="font-semibold text-slate-900 mt-1">{siegeAddress}</dd>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 sm:col-span-2">
+              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Agence &amp; Showroom Casablanca
               </dt>
               <dd className="font-semibold text-slate-900 mt-1">{address}</dd>
             </div>

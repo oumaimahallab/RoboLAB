@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Phone, Mail, Clock, MapPin } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
 import EditableSection from "@/components/cms/EditableSection";
+import { buildGoogleMapsQuery } from "@/config/site";
 
 export default function Footer() {
   const { content } = useCms();
@@ -45,6 +46,12 @@ export default function Footer() {
     copyrightText: liveSettings.footerCopyright || baseFooter.copyrightText,
   };
 
+  const siegeAddress =
+    liveSettings.addressSiege ||
+    "RES AL FATH 217 BD BRAHIM ROUDANI PROLONGE, 1er Etage N°3 - Casablanca";
+  const siegeMapsUrl = `https://www.google.com/maps/search/?api=1&query=${buildGoogleMapsQuery(
+    siegeAddress
+  )}`;
   const fullAddress =
     footerData.addressCasablanca ||
     "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390";
@@ -132,6 +139,23 @@ export default function Footer() {
               <ul className="space-y-3 text-slate-600">
                 <li>
                   <a
+                    href={siegeMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-start gap-2.5 hover:text-[#4D7C0F] transition-colors"
+                    title="Ouvrir l'adresse du siège sur Google Maps"
+                  >
+                    <MapPin className="w-4 h-4 text-[#4D7C0F] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                    <span>
+                      <strong className="text-slate-800 group-hover:text-[#4D7C0F] transition-colors">
+                        Siège Social :
+                      </strong>{" "}
+                      {siegeAddress}
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a
                     href={mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -141,7 +165,7 @@ export default function Footer() {
                     <MapPin className="w-4 h-4 text-[#4D7C0F] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                     <span>
                       <strong className="text-slate-800 group-hover:text-[#4D7C0F] transition-colors">
-                        Casablanca :
+                        Agence &amp; Showroom :
                       </strong>{" "}
                       {fullAddress}
                     </span>
@@ -191,12 +215,6 @@ export default function Footer() {
                 className="hover:text-[#4D7C0F] transition-colors font-semibold"
               >
                 Mentions légales &amp; Confidentialité
-              </Link>
-              <Link
-                href="/admin/login"
-                className="hover:text-[#4D7C0F] transition-colors font-semibold"
-              >
-                Espace Administration
               </Link>
             </div>
           </div>

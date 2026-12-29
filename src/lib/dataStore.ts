@@ -356,6 +356,7 @@ export interface SiteSettings {
   aboutMissionText: string;
   aboutStatClients: string;
   aboutStatBrands: string;
+  addressSiege: string;
   addressCasablanca: string;
   footerAbout: string;
   footerCopyright: string;
@@ -380,6 +381,7 @@ const ALLOWED_SITE_SETTINGS_KEYS: ReadonlyArray<keyof SiteSettings> = [
   "aboutMissionText",
   "aboutStatClients",
   "aboutStatBrands",
+  "addressSiege",
   "addressCasablanca",
   "footerAbout",
   "footerCopyright",
@@ -408,6 +410,9 @@ function getDefaultSiteSettings(): SiteSettings {
       "Face aux exigences strictes des référentiels internationaux (ISO 17025, BPF, HACCP, ONSSA) dans l'agroalimentaire, la pharmacie, les mines et la chimie, ROBOLAB garantit à chaque laboratoire des instruments certifiés, pérennes et immédiatement opérationnels.",
     aboutStatClients: "450+",
     aboutStatBrands: "85+",
+    addressSiege:
+      siteConfig.siegeAddress ||
+      "RES AL FATH 217 BD BRAHIM ROUDANI PROLONGE, 1er Etage N°3 - Casablanca",
     addressCasablanca:
       siteConfig.branches[0]?.address ||
       "86 LT RIAD BERNOUSSI 2 ETG MG RIAD BERNOUSSI N 5, Casablanca 20390",
