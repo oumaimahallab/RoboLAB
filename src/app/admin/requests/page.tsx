@@ -95,10 +95,9 @@ interface AdminRequestItem {
 }
 
 const AVAILABILITY_OPTIONS = [
-  { value: "DISPO", label: "Disponible (DISPO)", available: true },
+  { value: "Disponible", label: "Disponible", available: true },
   { value: "Non dispo", label: "Non disponible", available: false },
-  { value: "Sur cmd (7-15j)", label: "Sur commande (7–15j)", available: true },
-  { value: "Sur cmd (2-4 sem.)", label: "Sur commande (2–4 sem.)", available: true },
+  { value: "Sur commande", label: "Sur commande", available: true },
 ];
 
 export default function AdminRequestsPage() {
@@ -132,7 +131,12 @@ export default function AdminRequestsPage() {
         it.available !== undefined
           ? it.available
           : !(it.delay || "").toLowerCase().includes("non dispo");
-      const delayVal = it.delay || (isAvail ? "DISPO" : "Non dispo");
+      const rawDelay = it.delay || (isAvail ? "Disponible" : "Non dispo");
+      const delayVal = rawDelay.toLowerCase().startsWith("sur cmd")
+        ? "Sur commande"
+        : rawDelay.toUpperCase() === "DISPO"
+        ? "Disponible"
+        : rawDelay;
       return {
         ...it,
         quantity: Math.max(1, Number(it.quantity) || 1),
@@ -169,7 +173,7 @@ export default function AdminRequestsPage() {
         quantity: Math.max(1, Number(it.quantity) || 1),
         unitPriceHt: isAvail ? parsed : null,
         available: isAvail,
-        delay: it.delay || (isAvail ? "DISPO" : "Non dispo"),
+        delay: it.delay || (isAvail ? "Disponible" : "Non dispo"),
       };
     });
   };
@@ -442,7 +446,7 @@ export default function AdminRequestsPage() {
         items: normalizeQuoteItems(itemsToPrint),
         notes: item.notes || "",
       },
-      { logoSrc: "/images/robolab-logo-clean.png", forPrint: true }
+      { logoSrc: "/images/robolab-logo-devis.png", forPrint: true }
     );
 
     const win = window.open("", "_blank", "width=900,height=1050");
@@ -450,11 +454,13 @@ export default function AdminRequestsPage() {
       alert("Veuillez autoriser l'ouverture de la fenêtre pour imprimer le devis.");
       return;
     }
-    const toolbar = `<div class="no-print" style="max-width:780px;margin:0 auto 12px auto;display:flex;justify-content:flex-end;gap:8px;font-family:sans-serif;">
+    const toolbar = `<div class="no-print" style="max-width:794px;margin:0 auto 12px auto;display:flex;justify-content:flex-end;gap:8px;font-family:sans-serif;">
       <button onclick="window.print()" style="background:#4D7C0F;color:#fff;border:none;padding:9px 18px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;">Imprimer / Enregistrer en PDF</button>
     </div>`;
     win.document.open();
-    win.document.write(html.replace("<!-- TOP GREEN", toolbar + "<!-- TOP GREEN"));
+    win.document.write(
+      html.replace('<div class="quote-sheet">', toolbar + '<div class="quote-sheet">')
+    );
     win.document.close();
   };
 
@@ -935,12 +941,14 @@ export default function AdminRequestsPage() {
                               className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
                                 !isAvail
                                   ? "bg-red-100 text-red-700"
-                                  : (prod.delay || "DISPO") === "DISPO"
+                                  : ["DISPO", "DISPONIBLE"].includes(
+                                      (prod.delay || "Disponible").toUpperCase()
+                                    )
                                   ? "bg-[#E7EFE0] text-[#3F6212]"
                                   : "bg-amber-100 text-amber-800"
                               }`}
                             >
-                              {prod.delay || (isAvail ? "DISPO" : "Non dispo")}
+                              {prod.delay || (isAvail ? "Disponible" : "Non dispo")}
                             </span>
                           </div>
 
@@ -972,7 +980,7 @@ export default function AdminRequestsPage() {
                                 Disponibilité / Délai
                               </label>
                               <select
-                                value={prod.delay || (isAvail ? "DISPO" : "Non dispo")}
+                                value={prod.delay || (isAvail ? "Disponible" : "Non dispo")}
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   const matched = AVAILABILITY_OPTIONS.find(

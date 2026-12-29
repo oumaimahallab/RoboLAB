@@ -202,7 +202,7 @@ export async function POST(req: NextRequest) {
                 process.cwd(),
                 "public",
                 "images",
-                "robolab-logo-clean.png"
+                "robolab-logo-devis.png"
               );
               const hasLogo = fs.existsSync(logoPath);
 
