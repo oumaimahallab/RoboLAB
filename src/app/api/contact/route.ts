@@ -9,6 +9,7 @@ import {
   getClientIp,
   sanitizeHeaderValue,
 } from "@/lib/security";
+import { isResendConfigured, sendEmailWithResend } from "@/lib/emailSender";
 
 const ContactBodySchema = z.object({
   name: z.string().trim().min(2, "Nom et prénom requis").max(160),
@@ -104,16 +105,34 @@ export async function POST(req: NextRequest) {
 
     // 2. Dispatch email in background via after()
     after(async () => {
-      const smtpHost = process.env.SMTP_HOST || "smtp.office365.com";
+      const textBody = `Nouveau message de contact ROBOLAB\n\nRéférence : ${id}\nNom : ${name}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nObjet : ${subject}\n\nMessage :\n${message}`;
+      const recipientEmail =
+        process.env.CONTACT_RECIPIENT_EMAIL?.trim() ||
+        siteConfig.contact.recipientEmail;
+
+      // Priority 1: Resend API (no SMTP password required)
+      if (isResendConfigured()) {
+        await sendEmailWithResend({
+          to: recipientEmail,
+          replyTo: safeReplyTo,
+          fromName: "ROBOLAB Contact",
+          subject: safeSubject,
+          text: textBody,
+        });
+        return;
+      }
+
+      const smtpHost = process.env.SMTP_HOST || "mail.robolab-tech.com";
       const smtpUser = process.env.SMTP_USER;
       const smtpPass = process.env.SMTP_PASS;
 
+      // Priority 2: Direct SMTP (optional)
       if (smtpUser && smtpPass) {
         try {
           const transporter = nodemailer.createTransport({
             host: smtpHost,
-            port: Number(process.env.SMTP_PORT) || 587,
-            secure: process.env.SMTP_SECURE === "true",
+            port: Number(process.env.SMTP_PORT) || 465,
+            secure: process.env.SMTP_SECURE !== "false",
             auth: { user: smtpUser, pass: smtpPass },
             connectionTimeout: 10000,
             greetingTimeout: 10000,
@@ -122,17 +141,18 @@ export async function POST(req: NextRequest) {
 
           await transporter.sendMail({
             from: `"ROBOLAB Contact" <${smtpUser}>`,
-            to: siteConfig.contact.recipientEmail,
+            to: recipientEmail,
             replyTo: safeReplyTo,
             subject: safeSubject,
-            text: `Nouveau message de contact ROBOLAB\n\nNom : ${name}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nObjet : ${subject}\n\nMessage :\n${message}`,
+            text: textBody,
           });
         } catch (smtpErr) {
-          console.error("Erreur SMTP direct Outlook :", smtpErr);
+          console.error("Erreur SMTP direct :", smtpErr);
         }
       } else {
+        // Priority 3: FormSubmit fallback
         try {
-          const emailEndpoint = `https://formsubmit.co/ajax/${siteConfig.contact.recipientEmail}`;
+          const emailEndpoint = `https://formsubmit.co/ajax/${recipientEmail}`;
           const payload = {
             _subject: safeSubject,
             _replyto: safeReplyTo || siteConfig.contact.recipientEmail,

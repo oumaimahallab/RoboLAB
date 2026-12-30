@@ -15,6 +15,7 @@ import {
   buildRobolabQuoteHtml,
   normalizeQuoteItems,
 } from "@/lib/quoteTemplate";
+import { isResendConfigured, sendEmailWithResend } from "@/lib/emailSender";
 
 const QuoteItemSchema = z.object({
   product: z
@@ -179,49 +180,68 @@ export async function POST(req: NextRequest) {
     // 3. Dispatch emails in background via Next.js after()
     after(async () => {
       const tasks: Promise<unknown>[] = [];
+      const recipientEmail =
+        process.env.CONTACT_RECIPIENT_EMAIL?.trim() ||
+        siteConfig.contact.recipientEmail;
+      const logoPath = path.join(
+        process.cwd(),
+        "public",
+        "images",
+        "robolab-logo-devis.png"
+      );
+      const hasLogo = fs.existsSync(logoPath);
+      const textBody = `DEVIS N° ${ref} - ROBOLAB TECHNOLOGY\nN° ICE : 002114476000050\n\nClient : ${fullName}\nSociété : ${company}\nICE Client : ${quoteRecord.clientIce}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nMode de règlement : ${quoteRecord.paymentMethod}\n\nArticles :\n${itemsFormattedText}\n\nNotes : ${notes || "—"}`;
+
+      const buildHtml = () =>
+        buildRobolabQuoteHtml(
+          {
+            quoteReference: ref,
+            clientIce: quoteRecord.clientIce,
+            attentionTo: quoteRecord.fullName,
+            company: quoteRecord.company,
+            phone: quoteRecord.phone,
+            email: quoteRecord.email,
+            city: quoteRecord.city,
+            paymentMethod: quoteRecord.paymentMethod,
+            date: createdAt,
+            items: normalizeQuoteItems(quoteRecord.items),
+            notes: quoteRecord.notes,
+          },
+          { logoSrc: hasLogo ? "cid:robolab-logo" : "" }
+        );
 
       const smtpHost = process.env.SMTP_HOST;
       const smtpUser = process.env.SMTP_USER;
       const smtpPass = process.env.SMTP_PASS;
 
-      if (smtpHost && smtpUser && smtpPass) {
+      // Priority 1: Resend API (no SMTP password required)
+      if (isResendConfigured()) {
+        tasks.push(
+          sendEmailWithResend({
+            to: recipientEmail,
+            replyTo: safeReplyTo,
+            fromName: "ROBOLAB TECHNOLOGY",
+            subject: safeSubject,
+            text: textBody,
+            html: buildHtml(),
+            inlineLogoPath: hasLogo ? logoPath : undefined,
+            inlineLogoCid: "robolab-logo",
+          })
+        );
+      } else if (smtpHost && smtpUser && smtpPass) {
+        // Priority 2: Direct SMTP (optional)
         tasks.push(
           (async () => {
             try {
               const transporter = nodemailer.createTransport({
                 host: smtpHost,
-                port: Number(process.env.SMTP_PORT) || 587,
-                secure: process.env.SMTP_SECURE === "true",
+                port: Number(process.env.SMTP_PORT) || 465,
+                secure: process.env.SMTP_SECURE !== "false",
                 auth: { user: smtpUser, pass: smtpPass },
                 connectionTimeout: 10000,
                 greetingTimeout: 10000,
                 socketTimeout: 15000,
               });
-
-              const logoPath = path.join(
-                process.cwd(),
-                "public",
-                "images",
-                "robolab-logo-devis.png"
-              );
-              const hasLogo = fs.existsSync(logoPath);
-
-              const quoteHtml = buildRobolabQuoteHtml(
-                {
-                  quoteReference: ref,
-                  clientIce: quoteRecord.clientIce,
-                  attentionTo: quoteRecord.fullName,
-                  company: quoteRecord.company,
-                  phone: quoteRecord.phone,
-                  email: quoteRecord.email,
-                  city: quoteRecord.city,
-                  paymentMethod: quoteRecord.paymentMethod,
-                  date: createdAt,
-                  items: normalizeQuoteItems(quoteRecord.items),
-                  notes: quoteRecord.notes,
-                },
-                { logoSrc: hasLogo ? "cid:robolab-logo" : "" }
-              );
 
               const attachments: Array<{
                 filename: string;
@@ -238,11 +258,11 @@ export async function POST(req: NextRequest) {
 
               await transporter.sendMail({
                 from: `"ROBOLAB TECHNOLOGY" <${smtpUser}>`,
-                to: siteConfig.contact.recipientEmail,
+                to: recipientEmail,
                 replyTo: safeReplyTo,
                 subject: safeSubject,
-                text: `DEVIS N° ${ref} - ROBOLAB TECHNOLOGY\nN° ICE : 002114476000050\n\nClient : ${fullName}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nMode de règlement : ${quoteRecord.paymentMethod}\n\nArticles :\n${itemsFormattedText}\n\nNotes : ${notes || "—"}`,
-                html: quoteHtml,
+                text: textBody,
+                html: buildHtml(),
                 attachments,
               });
             } catch (err) {
@@ -251,11 +271,11 @@ export async function POST(req: NextRequest) {
           })()
         );
       } else {
-        // Fallback relay only when SMTP is not configured
+        // Priority 3: Fallback relay only when neither Resend nor SMTP is configured
         tasks.push(
           (async () => {
             try {
-              const emailEndpoint = `https://formsubmit.co/ajax/${siteConfig.contact.recipientEmail}`;
+              const emailEndpoint = `https://formsubmit.co/ajax/${recipientEmail}`;
               const payload = {
                 _subject: sanitizeHeaderValue(
                   `[DEVIS ROBOLAB #${ref}] ${company || "Client"} - ${city || "Maroc"}`
