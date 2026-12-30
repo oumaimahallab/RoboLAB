@@ -11,10 +11,7 @@ import {
   getClientIp,
   sanitizeHeaderValue,
 } from "@/lib/security";
-import {
-  buildRobolabQuoteHtml,
-  normalizeQuoteItems,
-} from "@/lib/quoteTemplate";
+import { buildQuoteRequestEmailHtml } from "@/lib/requestEmailTemplates";
 import { isResendConfigured, sendEmailWithResend } from "@/lib/emailSender";
 
 const QuoteItemSchema = z.object({
@@ -163,21 +160,28 @@ export async function POST(req: NextRequest) {
     // 1. Save to Neon PostgreSQL (or local atomic JSON fallback)
     await saveStoredQuote(quoteRecord);
 
-    // 2. Format Items text list
-    const itemsFormattedText = items
-      .map(
-        (it, index) =>
-          `${index + 1}. ${it.product?.name || it.name || "Équipement"} (Réf: ${it.product?.reference || it.reference || "N/A"} - Marque: ${it.product?.brand || "ROBOLAB"}) ${it.selectedVariant ? `[Option: ${it.selectedVariant}]` : ""} => Quantité: ${it.quantity}`
-      )
-      .join("\n");
+    // 2. Format Items text list (request only — no prices)
+    const itemsFormattedText =
+      items.length > 0
+        ? items
+            .map(
+              (it, index) =>
+                `${index + 1}. ${it.product?.name || it.name || "Équipement"}${it.selectedVariant ? ` [Option: ${it.selectedVariant}]` : ""} — Quantité : ${it.quantity}`
+            )
+            .join("\n")
+        : "Demande via cahier des charges / message client";
 
     const safeSubject = sanitizeHeaderValue(
-      `DEVIS N° ${ref} — ${company || fullName || "Client"} (${city || "Maroc"})`,
+      `[Nouvelle Demande de Devis #${ref}] ${company || fullName || "Client"} (${city || "Maroc"})`,
       220
     );
     const safeReplyTo = email ? sanitizeHeaderValue(email, 160) : undefined;
+    const siteBaseUrl =
+      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+      "https://robo-lab-omega.vercel.app";
+    const adminRequestsUrl = `${siteBaseUrl}/admin/requests`;
 
-    // 3. Dispatch emails in background via Next.js after()
+    // 3. Dispatch request notification email in background via Next.js after()
     after(async () => {
       const tasks: Promise<unknown>[] = [];
       const recipientEmail =
@@ -190,25 +194,31 @@ export async function POST(req: NextRequest) {
         "robolab-logo-devis.png"
       );
       const hasLogo = fs.existsSync(logoPath);
-      const textBody = `DEVIS N° ${ref} - ROBOLAB TECHNOLOGY\nN° ICE : 002114476000050\n\nClient : ${fullName}\nSociété : ${company}\nICE Client : ${quoteRecord.clientIce}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nMode de règlement : ${quoteRecord.paymentMethod}\n\nArticles :\n${itemsFormattedText}\n\nNotes : ${notes || "—"}`;
+      const textBody = `NOUVELLE DEMANDE DE DEVIS #${ref}\n\nClient : ${fullName}\nSociété : ${company}\nICE Client : ${quoteRecord.clientIce}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nSecteur : ${sector}\nMode de règlement souhaité : ${quoteRecord.paymentMethod}\n\nÉquipements demandés :\n${itemsFormattedText}\n${attachmentName ? `\nPièce jointe : ${attachmentName} (téléchargeable depuis l'Admin)\n` : ""}\nNotes client : ${notes || "—"}\n\nÉtablir le devis officiel : ${adminRequestsUrl}`;
 
       const buildHtml = () =>
-        buildRobolabQuoteHtml(
-          {
-            quoteReference: ref,
-            clientIce: quoteRecord.clientIce,
-            attentionTo: quoteRecord.fullName,
-            company: quoteRecord.company,
-            phone: quoteRecord.phone,
-            email: quoteRecord.email,
-            city: quoteRecord.city,
-            paymentMethod: quoteRecord.paymentMethod,
-            date: createdAt,
-            items: normalizeQuoteItems(quoteRecord.items),
-            notes: quoteRecord.notes,
-          },
-          { logoSrc: hasLogo ? "cid:robolab-logo" : "" }
-        );
+        buildQuoteRequestEmailHtml({
+          reference: ref,
+          createdAt,
+          fullName: quoteRecord.fullName,
+          company: quoteRecord.company,
+          clientIce: quoteRecord.clientIce,
+          phone: quoteRecord.phone,
+          email: quoteRecord.email,
+          city: quoteRecord.city,
+          sector: quoteRecord.sector,
+          paymentMethod: quoteRecord.paymentMethod,
+          notes: quoteRecord.notes,
+          attachmentName: quoteRecord.attachmentName,
+          items: items.map((it) => ({
+            name: it.product?.name || it.name || "Équipement de laboratoire",
+            brand: it.product?.brand,
+            selectedVariant: it.selectedVariant,
+            quantity: Math.max(1, Number(it.quantity) || 1),
+          })),
+          adminUrl: adminRequestsUrl,
+          logoSrc: hasLogo ? "cid:robolab-logo" : undefined,
+        });
 
       const smtpHost = process.env.SMTP_HOST;
       const smtpUser = process.env.SMTP_USER;

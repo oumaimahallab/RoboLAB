@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
+import fs from "fs";
+import path from "path";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { siteConfig } from "@/config/site";
@@ -10,6 +12,7 @@ import {
   sanitizeHeaderValue,
 } from "@/lib/security";
 import { isResendConfigured, sendEmailWithResend } from "@/lib/emailSender";
+import { buildContactMessageEmailHtml } from "@/lib/requestEmailTemplates";
 
 const ContactBodySchema = z.object({
   name: z.string().trim().min(2, "Nom et prénom requis").max(160),
@@ -104,11 +107,36 @@ export async function POST(req: NextRequest) {
     const safeReplyTo = email ? sanitizeHeaderValue(email, 160) : undefined;
 
     // 2. Dispatch email in background via after()
+    const siteBaseUrl =
+      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+      "https://robo-lab-omega.vercel.app";
+    const adminRequestsUrl = `${siteBaseUrl}/admin/requests`;
+
     after(async () => {
-      const textBody = `Nouveau message de contact ROBOLAB\n\nRéférence : ${id}\nNom : ${name}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nObjet : ${subject}\n\nMessage :\n${message}`;
+      const textBody = `Nouveau message de contact ROBOLAB\n\nRéférence : ${id}\nNom : ${name}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nObjet : ${subject}\n\nMessage :\n${message}\n\nAdmin : ${adminRequestsUrl}`;
       const recipientEmail =
         process.env.CONTACT_RECIPIENT_EMAIL?.trim() ||
         siteConfig.contact.recipientEmail;
+      const logoPath = path.join(
+        process.cwd(),
+        "public",
+        "images",
+        "robolab-logo-devis.png"
+      );
+      const hasLogo = fs.existsSync(logoPath);
+      const htmlBody = buildContactMessageEmailHtml({
+        reference: id,
+        createdAt,
+        name,
+        company,
+        phone,
+        email,
+        city,
+        subject,
+        message,
+        adminUrl: adminRequestsUrl,
+        logoSrc: hasLogo ? "cid:robolab-logo" : undefined,
+      });
 
       // Priority 1: Resend API (no SMTP password required)
       if (isResendConfigured()) {
@@ -118,6 +146,9 @@ export async function POST(req: NextRequest) {
           fromName: "ROBOLAB Contact",
           subject: safeSubject,
           text: textBody,
+          html: htmlBody,
+          inlineLogoPath: hasLogo ? logoPath : undefined,
+          inlineLogoCid: "robolab-logo",
         });
         return;
       }
@@ -139,12 +170,27 @@ export async function POST(req: NextRequest) {
             socketTimeout: 15000,
           });
 
+          const attachments: Array<{
+            filename: string;
+            path: string;
+            cid?: string;
+          }> = [];
+          if (hasLogo) {
+            attachments.push({
+              filename: "robolab-logo.png",
+              path: logoPath,
+              cid: "robolab-logo",
+            });
+          }
+
           await transporter.sendMail({
             from: `"ROBOLAB Contact" <${smtpUser}>`,
             to: recipientEmail,
             replyTo: safeReplyTo,
             subject: safeSubject,
             text: textBody,
+            html: htmlBody,
+            attachments,
           });
         } catch (smtpErr) {
           console.error("Erreur SMTP direct :", smtpErr);
