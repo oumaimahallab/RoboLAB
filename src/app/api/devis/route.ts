@@ -172,14 +172,10 @@ export async function POST(req: NextRequest) {
         : "Demande via cahier des charges / message client";
 
     const safeSubject = sanitizeHeaderValue(
-      `[Nouvelle Demande de Devis #${ref}] ${company || fullName || "Client"} (${city || "Maroc"})`,
+      `Demande de devis N° ${ref} — ${company || fullName || "Client"} (${city || "Maroc"})`,
       220
     );
     const safeReplyTo = email ? sanitizeHeaderValue(email, 160) : undefined;
-    const siteBaseUrl =
-      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-      "https://robo-lab-omega.vercel.app";
-    const adminRequestsUrl = `${siteBaseUrl}/admin/requests`;
 
     // 3. Dispatch request notification email in background via Next.js after()
     after(async () => {
@@ -194,7 +190,7 @@ export async function POST(req: NextRequest) {
         "robolab-logo-devis.png"
       );
       const hasLogo = fs.existsSync(logoPath);
-      const textBody = `NOUVELLE DEMANDE DE DEVIS #${ref}\n\nClient : ${fullName}\nSociété : ${company}\nICE Client : ${quoteRecord.clientIce}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nSecteur : ${sector}\nMode de règlement souhaité : ${quoteRecord.paymentMethod}\n\nÉquipements demandés :\n${itemsFormattedText}\n${attachmentName ? `\nPièce jointe : ${attachmentName} (téléchargeable depuis l'Admin)\n` : ""}\nNotes client : ${notes || "—"}\n\nÉtablir le devis officiel : ${adminRequestsUrl}`;
+      const textBody = `DEMANDE DE DEVIS N° ${ref}\n\nClient : ${fullName}\nSociété : ${company}\nICE Client : ${quoteRecord.clientIce}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nSecteur : ${sector}\nMode de règlement souhaité : ${quoteRecord.paymentMethod}\n\nÉquipements demandés :\n${itemsFormattedText}\n${attachmentName ? `\nPièce jointe : ${attachmentName} (téléchargeable depuis l'Admin)\n` : ""}\nPrécisions du client : ${notes || "—"}`;
 
       const buildHtml = () =>
         buildQuoteRequestEmailHtml({
@@ -216,7 +212,6 @@ export async function POST(req: NextRequest) {
             selectedVariant: it.selectedVariant,
             quantity: Math.max(1, Number(it.quantity) || 1),
           })),
-          adminUrl: adminRequestsUrl,
           logoSrc: hasLogo ? "cid:robolab-logo" : undefined,
         });
 

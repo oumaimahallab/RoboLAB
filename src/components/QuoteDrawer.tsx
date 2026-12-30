@@ -730,15 +730,6 @@ export default function QuoteDrawer() {
                 <p className="text-xs font-mono bg-slate-100 text-slate-800 px-3 py-1 rounded-full font-bold my-2">
                   Dossier N° {quoteReference}
                 </p>
-                <div className="bg-lime-50 border border-lime-200 rounded-xl p-3 my-2 text-xs text-lime-900 text-left space-y-1">
-                  <div className="font-bold flex items-center gap-1.5 text-lime-800">
-                    <span>✓ Transmis à :</span>
-                    <span className="font-mono">{siteConfig.contact.recipientEmail}</span>
-                  </div>
-                  <p className="text-[11px] text-lime-700">
-                    Enregistré dans l&apos;espace de gestion ROBOLAB.
-                  </p>
-                </div>
 
                 <div className="w-full space-y-2 mt-5">
                   <button

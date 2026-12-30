@@ -101,19 +101,14 @@ export async function POST(req: NextRequest) {
     await saveStoredContact(contactRecord);
 
     const safeSubject = sanitizeHeaderValue(
-      `[Contact ROBOLAB #${id}] ${subject} - ${name} (${company})`,
+      `Contact ROBOLAB N° ${id} — ${subject} (${company || name})`,
       220
     );
     const safeReplyTo = email ? sanitizeHeaderValue(email, 160) : undefined;
 
     // 2. Dispatch email in background via after()
-    const siteBaseUrl =
-      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-      "https://robo-lab-omega.vercel.app";
-    const adminRequestsUrl = `${siteBaseUrl}/admin/requests`;
-
     after(async () => {
-      const textBody = `Nouveau message de contact ROBOLAB\n\nRéférence : ${id}\nNom : ${name}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nObjet : ${subject}\n\nMessage :\n${message}\n\nAdmin : ${adminRequestsUrl}`;
+      const textBody = `Nouveau message de contact ROBOLAB\n\nRéférence : ${id}\nNom : ${name}\nSociété : ${company}\nTél : ${phone}\nEmail : ${email}\nVille : ${city}\nObjet : ${subject}\n\nMessage :\n${message}`;
       const recipientEmail =
         process.env.CONTACT_RECIPIENT_EMAIL?.trim() ||
         siteConfig.contact.recipientEmail;
@@ -134,7 +129,6 @@ export async function POST(req: NextRequest) {
         city,
         subject,
         message,
-        adminUrl: adminRequestsUrl,
         logoSrc: hasLogo ? "cid:robolab-logo" : undefined,
       });
 
