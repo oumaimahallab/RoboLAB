@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { MessageCircle, X } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { fetchPublicSiteSettings } from "@/lib/publicContentClient";
 
 export default function WhatsAppButton() {
   const [tooltipOpen, setTooltipOpen] = useState(false);
@@ -12,10 +13,9 @@ export default function WhatsAppButton() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/content", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((data) => {
-        const num = data?.settings?.contactWhatsApp?.replace(/[^0-9]/g, "");
+    fetchPublicSiteSettings()
+      .then((settings) => {
+        const num = settings?.contactWhatsApp?.replace(/[^0-9]/g, "");
         if (active && num) {
           setWhatsappNumber(num);
         }

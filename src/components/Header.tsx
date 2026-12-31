@@ -35,7 +35,7 @@ export default function Header() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/rubriques", { cache: "no-store" })
+    fetch("/api/rubriques")
       .then((res) => res.json())
       .then((data) => {
         if (active && data?.success && Array.isArray(data.rubriques) && data.rubriques.length > 0) {

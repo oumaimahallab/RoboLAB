@@ -57,7 +57,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       if (savedMode === "client" || savedMode === "editor") {
         setViewModeState(savedMode);
       }
-      void checkAuth();
+      // Only probe admin auth inside /admin/* routes so public visitors don't trigger an extra serverless request
+      if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
+        void checkAuth();
+      }
     }, 0);
     return () => window.clearTimeout(timer);
   }, [checkAuth]);

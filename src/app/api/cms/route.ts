@@ -22,12 +22,19 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Default: serve published version to public visitors
-    return NextResponse.json({
-      success: true,
-      content: await getPublishedCmsContent(),
-      isDraft: false
-    });
+    // Default: serve published version to public visitors with short edge cache
+    return NextResponse.json(
+      {
+        success: true,
+        content: await getPublishedCmsContent(),
+        isDraft: false,
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      }
+    );
   } catch (error) {
     console.error("Erreur API CMS GET :", error);
     return NextResponse.json(

@@ -59,7 +59,7 @@ export default function BrandMarquee({
 
   useEffect(() => {
     let active = true;
-    fetch("/api/brands", { cache: "no-store" })
+    fetch("/api/brands")
       .then((res) => res.json())
       .then((data) => {
         if (active && data?.success && Array.isArray(data.brands) && data.brands.length > 0) {

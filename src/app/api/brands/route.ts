@@ -9,7 +9,7 @@ export async function GET() {
     { success: true, total: brands.length, brands },
     {
       headers: {
-        "Cache-Control": "no-store, max-age=0",
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
       },
     }
   );

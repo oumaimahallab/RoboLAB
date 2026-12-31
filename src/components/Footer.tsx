@@ -6,6 +6,7 @@ import { Phone, Mail, Clock, MapPin } from "lucide-react";
 import { useCms } from "@/context/CmsContext";
 import EditableSection from "@/components/cms/EditableSection";
 import { buildGoogleMapsQuery } from "@/config/site";
+import { fetchPublicSiteSettings } from "@/lib/publicContentClient";
 
 export default function Footer() {
   const { content } = useCms();
@@ -13,11 +14,10 @@ export default function Footer() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/content", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((data) => {
-        if (active && data?.success && data.settings) {
-          setLiveSettings(data.settings);
+    fetchPublicSiteSettings()
+      .then((settings) => {
+        if (active && settings) {
+          setLiveSettings(settings);
         }
       })
       .catch(() => {});
