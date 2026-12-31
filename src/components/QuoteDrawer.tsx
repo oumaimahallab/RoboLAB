@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import {
   X,
@@ -397,12 +398,13 @@ export default function QuoteDrawer() {
                       Parcourez notre catalogue et cliquez sur &quot;Ajouter au devis&quot; pour composer votre liste d&apos;équipements.
                     </p>
                     <div className="flex flex-col gap-2.5 w-full max-w-xs">
-                      <button
+                      <Link
+                        href="/catalogue"
                         onClick={closeDrawer}
-                        className="px-5 py-2.5 bg-[#4D7C0F] text-white text-xs font-bold rounded-full shadow-xs hover:bg-[#3F6212] transition-colors cursor-pointer"
+                        className="px-5 py-2.5 bg-[#4D7C0F] text-white text-xs font-bold rounded-full shadow-xs hover:bg-[#3F6212] transition-colors text-center"
                       >
                         Explorer le catalogue
-                      </button>
+                      </Link>
                     </div>
                   </div>
                 ) : (
