@@ -208,6 +208,7 @@ export async function POST(req: NextRequest) {
           attachmentName: quoteRecord.attachmentName,
           items: items.map((it) => ({
             name: it.product?.name || it.name || "Équipement de laboratoire",
+            reference: it.product?.reference || it.reference,
             brand: it.product?.brand,
             selectedVariant: it.selectedVariant,
             quantity: Math.max(1, Number(it.quantity) || 1),
